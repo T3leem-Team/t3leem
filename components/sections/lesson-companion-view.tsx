@@ -10,6 +10,9 @@ import {
   RotateCcw,
   ChevronRight,
   ChevronLeft,
+  Maximize2,
+  Minimize2,
+  X,
 } from 'lucide-react'
 
 function paginateText(text: string, maxChars = 210) {
@@ -63,7 +66,6 @@ function TeacherCharacter({ speaking }: { speaking: boolean }) {
         </linearGradient>
       </defs>
 
-      {/* Ground shadow */}
       <ellipse cx="150" cy="372" rx="91" ry="11" fill="#1e293b" opacity=".15" />
 
       {/* Legs */}
@@ -94,7 +96,7 @@ function TeacherCharacter({ speaking }: { speaking: boolean }) {
         fill="url(#teacherSkin)"
       />
 
-      {/* Body / jacket */}
+      {/* Body */}
       <path
         d="M108 158 Q124 146 145 148 L169 148 Q191 151 205 169 L218 310 Q151 330 83 310 L96 178Z"
         fill="url(#teacherSuit)"
@@ -160,7 +162,7 @@ function TeacherCharacter({ speaking }: { speaking: boolean }) {
         <path d="M222 257 Q232 263 239 251" stroke="#b97755" strokeWidth="2" fill="none" />
       </g>
 
-      {/* Head and ears */}
+      {/* Head */}
       <ellipse cx="105" cy="99" rx="9" ry="15" fill="#c88761" />
       <ellipse cx="195" cy="99" rx="9" ry="15" fill="#c88761" />
       <ellipse cx="150" cy="99" rx="48" ry="58" fill="url(#teacherSkin)" />
@@ -183,9 +185,15 @@ function TeacherCharacter({ speaking }: { speaking: boolean }) {
       <circle cx="169" cy="100" r="1.5" fill="white" />
 
       {/* Nose */}
-      <path d="M149 105 Q143 119 149 121 Q154 123 158 119" stroke="#b97956" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path
+        d="M149 105 Q143 119 149 121 Q154 123 158 119"
+        stroke="#b97956"
+        strokeWidth="2"
+        fill="none"
+        strokeLinecap="round"
+      />
 
-      {/* Smile / talking mouth */}
+      {/* Mouth */}
       {speaking ? (
         <ellipse
           cx="150"
@@ -205,14 +213,14 @@ function TeacherCharacter({ speaking }: { speaking: boolean }) {
         />
       )}
 
-      {/* Subtle beard */}
+      {/* Beard */}
       <path
         d="M116 130 Q120 158 150 162 Q180 158 184 130 Q176 145 166 148 Q150 155 134 148 Q123 143 116 130Z"
         fill="#39404a"
         opacity=".82"
       />
 
-      {/* Collar details */}
+      {/* Shirt collar */}
       <path d="M132 151 L147 168 L139 179 L125 158Z" fill="#f8fafc" />
       <path d="M168 151 L153 168 L161 179 L176 158Z" fill="#f8fafc" />
     </svg>
@@ -226,8 +234,8 @@ export function LessonCompanionView() {
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [isFinished, setIsFinished] = useState(false)
   const [countdown, setCountdown] = useState<number | null>(null)
+  const [isExpanded, setIsExpanded] = useState(false)
 
-  const stageRef = useRef<HTMLDivElement>(null)
   const currentUtterance = useRef<SpeechSynthesisUtterance | null>(null)
   const runId = useRef(0)
   const countdownTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -284,7 +292,6 @@ export function LessonCompanionView() {
 
     utterance.onend = () => {
       if (currentRun !== runId.current) return
-
       speakPages(textPages, index + 1, currentRun)
     }
 
@@ -299,16 +306,11 @@ export function LessonCompanionView() {
     window.speechSynthesis.speak(utterance)
   }
 
-  const startSpeaking = async () => {
+  const startSpeaking = () => {
     if (!summary.trim() || countdown !== null) return
 
     if (!('speechSynthesis' in window)) {
       alert('المتصفح لا يدعم القراءة الصوتية')
-      return
-    }
-
-    if (!stageRef.current?.requestFullscreen) {
-      alert('المتصفح لا يدعم وضع ملء الشاشة')
       return
     }
 
@@ -321,16 +323,7 @@ export function LessonCompanionView() {
     setPageIndex(0)
     setIsFinished(false)
 
-    try {
-      await stageRef.current.requestFullscreen()
-    } catch {
-      alert('تعذر فتح وضع ملء الشاشة. يرجى السماح للمتصفح باستخدام هذه الخاصية.')
-      return
-    }
-
-    if (currentRun !== runId.current) return
-
-    // Countdown starts only after fullscreen has opened.
+    // العد التنازلي يبدأ داخل مشهد الفصل بعد الضغط على بدء
     const runCountdown = (number: number) => {
       if (currentRun !== runId.current) return
 
@@ -379,6 +372,22 @@ export function LessonCompanionView() {
       window.speechSynthesis?.cancel()
     }
   }, [])
+
+  useEffect(() => {
+    if (!isExpanded) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsExpanded(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isExpanded])
 
   const visiblePages =
     pages.length > 0
@@ -432,32 +441,57 @@ export function LessonCompanionView() {
           animation: teacherWave 1.8s infinite ease-in-out;
         }
 
-        .classroom-stage:fullscreen {
-          width: 100vw;
-          height: 100vh;
-          max-width: none;
-          min-height: 100vh;
-          margin: 0;
-          padding: clamp(16px, 3vw, 44px);
-          border: 0;
-          border-radius: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          overflow: auto;
-          background: linear-gradient(145deg, #dceefa, #f1f5f9);
-        }
-
-        .classroom-stage:fullscreen .classroom-inner {
-          width: 100%;
-          max-width: 1500px;
-          min-height: min(90vh, 850px);
-          display: flex;
-          align-items: center;
-        }
-
         .countdown-number {
           animation: countdownPop .45s ease-out both;
+        }
+
+        .lesson-expanded {
+          position: fixed !important;
+          inset: 0 !important;
+          z-index: 9999 !important;
+          width: 100vw !important;
+          height: 100vh !important;
+          height: 100dvh !important;
+          max-width: none !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+          padding: clamp(12px, 2vw, 30px) !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          overflow-y: auto !important;
+          overscroll-behavior: contain;
+          background: linear-gradient(145deg, #dceefa, #f1f5f9) !important;
+        }
+
+        .lesson-expanded .classroom-inner {
+          width: 100%;
+          max-width: 1600px;
+          min-height: calc(100dvh - 60px);
+          margin: auto;
+        }
+
+        @media (max-width: 767px) {
+          .lesson-expanded {
+            padding: 10px !important;
+          }
+
+          .lesson-expanded .classroom-inner {
+            min-height: calc(100dvh - 20px);
+            justify-content: center;
+            gap: 12px;
+          }
+
+          .lesson-expanded .teacher-container {
+            max-width: 150px;
+          }
+
+          .lesson-expanded .teacher-figure {
+            height: 210px;
+          }
+
+          .lesson-expanded .board-content {
+            min-height: 230px;
+          }
         }
       `}</style>
 
@@ -477,16 +511,50 @@ export function LessonCompanionView() {
         </div>
       </div>
 
-      {/* Classroom scene */}
+      {/* Classroom */}
       <div
-        ref={stageRef}
-        className="classroom-stage relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-b from-sky-100 to-slate-100 p-4 shadow-sm md:p-8"
+        className={`relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-b from-sky-100 to-slate-100 p-4 shadow-sm md:p-8 ${
+          isExpanded ? 'lesson-expanded' : ''
+        }`}
       >
-        <div className="classroom-inner mx-auto flex min-h-[360px] max-w-5xl flex-col-reverse items-center justify-center gap-5 md:min-h-[440px] md:flex-row md:gap-8">
+        {/* Expand / collapse controls */}
+        <div className="absolute left-3 top-3 z-30 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsExpanded((value) => !value)}
+            className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white/95 px-3 py-2 text-sm font-semibold text-slate-700 shadow-md transition hover:bg-white"
+            aria-label={isExpanded ? 'تصغير العرض' : 'ملء مساحة العرض'}
+          >
+            {isExpanded ? (
+              <>
+                <Minimize2 size={18} />
+                <span>تصغير العرض</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 size={18} />
+                <span>ملء الشاشة</span>
+              </>
+            )}
+          </button>
+
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={() => setIsExpanded(false)}
+              aria-label="إغلاق العرض الموسع"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/95 text-slate-700 shadow-md transition hover:bg-white"
+            >
+              <X size={19} />
+            </button>
+          )}
+        </div>
+
+        <div className="classroom-inner mx-auto flex min-h-[360px] max-w-5xl flex-col-reverse items-center justify-center gap-5 pt-12 md:min-h-[440px] md:flex-row md:gap-8 md:pt-8">
 
           {/* Teacher */}
-          <div className="flex w-full max-w-[230px] shrink-0 items-end justify-center md:w-[30%]">
-            <div className="h-[300px] w-full md:h-[400px]">
+          <div className="teacher-container flex w-full max-w-[230px] shrink-0 items-end justify-center md:w-[30%]">
+            <div className="teacher-figure h-[300px] w-full md:h-[400px]">
               <TeacherCharacter speaking={isSpeaking} />
             </div>
           </div>
@@ -494,7 +562,7 @@ export function LessonCompanionView() {
           {/* Board */}
           <div className="w-full min-w-0 flex-1">
             <div className="rounded-xl border-[10px] border-[#85552f] bg-[#174b3b] p-3 shadow-xl md:border-[14px] md:p-5">
-              <div className="flex min-h-[230px] flex-col rounded-sm border border-white/15 bg-[#174b3b] p-4 md:min-h-[320px] md:p-6">
+              <div className="board-content flex min-h-[230px] flex-col rounded-sm border border-white/15 bg-[#174b3b] p-4 md:min-h-[320px] md:p-6">
 
                 <div className="mb-4 flex items-center justify-between gap-2 border-b border-white/20 pb-3">
                   <span className="text-sm font-bold text-white md:text-base">
@@ -559,10 +627,10 @@ export function LessonCompanionView() {
           </div>
         </div>
 
-        {/* Fullscreen countdown */}
+        {/* Countdown overlay */}
         {countdown !== null && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/75 text-white backdrop-blur-sm">
-            <p className="mb-5 text-lg font-semibold md:text-2xl">
+            <p className="mb-5 text-center text-lg font-semibold md:text-2xl">
               استعدوا.. سيبدأ المعلم الشرح
             </p>
 
@@ -648,7 +716,7 @@ export function LessonCompanionView() {
 
         {countdown !== null && (
           <p className="mt-4 text-sm font-medium text-blue-600">
-            يتم تجهيز العرض... {countdown}
+            يبدأ الشرح بعد {countdown}...
           </p>
         )}
 
