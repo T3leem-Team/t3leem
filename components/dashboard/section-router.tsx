@@ -13,6 +13,7 @@ import { SettingsView } from '@/components/sections/settings-view'
 import { SupervisionView } from '@/components/sections/supervision-view'
 import { TripsView } from '@/components/sections/trips-view'
 import { CommunicationView } from '@/components/sections/communication'
+import { LessonCompanionView } from '@/components/sections/lesson-companion-view'
 
 import {
   clearDashboardSections,
@@ -58,6 +59,10 @@ const routes: {
     view: () => <CommunicationView />,
   },
   {
+    match: (p) => p.startsWith('/lesson-companion'),
+    view: () => <LessonCompanionView />,
+  },
+  {
     match: (p) => p.startsWith('/trips'),
     view: () => <TripsView />,
   },
@@ -72,6 +77,7 @@ function getSectionKey(pathname: string) {
   if (pathname.startsWith('/teachers')) return 'teachers'
   if (pathname.startsWith('/payments')) return 'payments'
   if (pathname.startsWith('/communication')) return 'communication'
+  if (pathname.startsWith('/lesson-companion')) return 'lesson_companion'
   if (pathname.startsWith('/trips')) return 'trips'
 
   return null
