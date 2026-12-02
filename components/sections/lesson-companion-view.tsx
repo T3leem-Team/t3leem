@@ -29,11 +29,11 @@ export function LessonCompanionView() {
         </div>
       </div>
 
-      {/* Classroom */}
+      {/* Animated Classroom */}
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="relative w-full">
           <img
-            src="/Friendly%20Classroom%20Water%20Cycle%20Lesson%20(1).png"
+            src="/teacher-animation.gif.gif"
             alt="المعلم المساعد داخل الفصل"
             className="block h-auto w-full"
           />
