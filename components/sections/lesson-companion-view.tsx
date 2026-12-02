@@ -2,19 +2,13 @@
 'use client'
 
 import { useState } from 'react'
-import { BookOpen, Eraser, Presentation } from 'lucide-react'
+import { BookOpen, Eraser } from 'lucide-react'
 
 export function LessonCompanionView() {
   const [summary, setSummary] = useState('')
-  const [displayedSummary, setDisplayedSummary] = useState('')
-
-  const showSummary = () => {
-    setDisplayedSummary(summary.trim())
-  }
 
   const clearSummary = () => {
     setSummary('')
-    setDisplayedSummary('')
   }
 
   return (
@@ -37,31 +31,44 @@ export function LessonCompanionView() {
 
       {/* Classroom */}
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative w-full bg-slate-100">
+        <div className="relative w-full">
           <img
             src="/Friendly%20Classroom%20Water%20Cycle%20Lesson%20(1).png"
             alt="المعلم المساعد داخل الفصل"
-            className="block h-auto w-full object-contain"
+            className="block h-auto w-full"
           />
-        </div>
 
-        {/* Dynamic summary */}
-        <div className="border-t border-slate-200 bg-white p-5 md:p-7">
-          <div className="mb-4 flex items-center gap-2">
-            <Presentation className="text-blue-600" size={22} />
-            <h2 className="text-lg font-bold text-slate-800">
-              ملخص الدرس على السبورة
-            </h2>
-          </div>
-
-          <div className="min-h-32 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-5">
-            {displayedSummary ? (
-              <p className="whitespace-pre-wrap text-lg leading-9 text-slate-800">
-                {displayedSummary}
+          {/* Dynamic board text */}
+          <div
+            className="absolute overflow-y-auto rounded-sm"
+            style={{
+              left: '16%',
+              top: '20%',
+              width: '23%',
+              height: '23%',
+              backgroundColor: '#f5f3fb',
+              padding: '1%',
+            }}
+          >
+            {summary.trim() ? (
+              <p
+                dir="rtl"
+                className="whitespace-pre-wrap break-words text-right font-semibold text-slate-800"
+                style={{
+                  fontSize: 'clamp(10px, 1.45vw, 21px)',
+                  lineHeight: 1.65,
+                }}
+              >
+                {summary}
               </p>
             ) : (
-              <p className="py-5 text-center text-sm text-slate-400">
-                اكتب ملخص الدرس وسيظهر هنا
+              <p
+                className="flex h-full items-center justify-center text-center text-slate-400"
+                style={{
+                  fontSize: 'clamp(10px, 1.2vw, 17px)',
+                }}
+              >
+                اكتب ملخص الدرس هنا
               </p>
             )}
           </div>
@@ -75,7 +82,7 @@ export function LessonCompanionView() {
         </h2>
 
         <p className="mb-4 text-sm text-slate-500">
-          اكتب ملخص الدرس الذي تريد من المعلم المساعد عرضه للطلاب.
+          اكتب ملخص الدرس وسيظهر مباشرة على السبورة.
         </p>
 
         <textarea
@@ -89,20 +96,12 @@ export function LessonCompanionView() {
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={showSummary}
-            disabled={!summary.trim()}
-            className="rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            عرض الملخص على السبورة
-          </button>
-
-          <button
-            type="button"
             onClick={clearSummary}
-            className="flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-600 transition hover:bg-slate-100"
+            disabled={!summary}
+            className="flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Eraser size={18} />
-            مسح
+            مسح الملخص
           </button>
         </div>
       </div>
