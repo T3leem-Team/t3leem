@@ -10,7 +10,6 @@ import {
   RotateCcw,
   ChevronRight,
   ChevronLeft,
-  Play,
 } from 'lucide-react'
 
 function paginateText(text: string, maxChars = 210) {
@@ -40,127 +39,182 @@ function TeacherCharacter({ speaking }: { speaking: boolean }) {
       viewBox="0 0 300 390"
       role="img"
       aria-label="المعلم المساعد"
-      className="h-full w-full"
+      className="h-full w-full drop-shadow-xl"
     >
       <defs>
-        <linearGradient id="thobe" x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#dce5ee" />
+        <linearGradient id="teacherSuit" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#344b68" />
+          <stop offset="100%" stopColor="#172a43" />
         </linearGradient>
-        <linearGradient id="ghutra" x1="0" x2="1" y1="0" y2="1">
+
+        <linearGradient id="teacherShirt" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#e3e8ed" />
+          <stop offset="100%" stopColor="#dce8f3" />
+        </linearGradient>
+
+        <linearGradient id="teacherSkin" x1="0" y1="0" x2="0.8" y2="1">
+          <stop offset="0%" stopColor="#e7b58e" />
+          <stop offset="100%" stopColor="#c88761" />
+        </linearGradient>
+
+        <linearGradient id="teacherHair" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#29313b" />
+          <stop offset="100%" stopColor="#111827" />
         </linearGradient>
       </defs>
 
-      {/* Shadow */}
-      <ellipse cx="148" cy="371" rx="94" ry="12" fill="#0f172a" opacity=".12" />
+      {/* Ground shadow */}
+      <ellipse cx="150" cy="372" rx="91" ry="11" fill="#1e293b" opacity=".15" />
 
-      {/* Legs and shoes */}
-      <path d="M105 302 L103 352 Q102 363 90 366 L78 369 Q73 375 85 378 L135 378 Q143 374 139 364 L143 307Z" fill="#263548" />
-      <path d="M160 306 L164 353 Q164 364 177 367 L192 370 Q199 376 188 379 L143 379 Q134 374 139 364 L133 308Z" fill="#263548" />
-      <path d="M78 369 Q99 362 137 369 L140 378 L84 378 Q72 376 78 369Z" fill="#111827" />
-      <path d="M143 369 Q164 362 192 370 Q203 377 188 379 L143 379Z" fill="#111827" />
-
-      {/* Body */}
+      {/* Legs */}
       <path
-        d="M104 166 Q119 150 145 150 Q173 150 192 168 L210 316 Q153 334 91 316Z"
-        fill="url(#thobe)"
-        stroke="#cbd5e1"
-        strokeWidth="2"
+        d="M111 296 L108 350 Q108 360 99 365 L87 370 Q81 376 94 379 L137 379 Q146 375 140 365 L147 302Z"
+        fill="#26374e"
       />
-      <path d="M145 159 L145 320" stroke="#cbd5e1" strokeWidth="2" />
-      <path d="M139 163 L151 163 L148 177 L142 177Z" fill="#e2e8f0" />
-      <circle cx="146" cy="191" r="2.5" fill="#94a3b8" />
-      <circle cx="146" cy="210" r="2.5" fill="#94a3b8" />
-      <circle cx="146" cy="229" r="2.5" fill="#94a3b8" />
+      <path
+        d="M158 301 L163 351 Q164 361 175 366 L190 370 Q198 376 187 379 L145 379 Q136 375 142 365 L136 300Z"
+        fill="#26374e"
+      />
+
+      {/* Shoes */}
+      <path
+        d="M88 366 Q108 361 138 367 L143 377 Q139 382 92 380 Q77 378 88 366Z"
+        fill="#17212e"
+      />
+      <path
+        d="M145 367 Q169 361 190 367 Q204 376 189 380 L146 380 Q137 377 145 367Z"
+        fill="#17212e"
+      />
+      <path d="M92 374 Q115 378 139 375" stroke="#64748b" strokeWidth="2" fill="none" />
+      <path d="M147 375 Q169 378 190 374" stroke="#64748b" strokeWidth="2" fill="none" />
 
       {/* Neck */}
-      <path d="M130 135 L132 160 Q146 173 161 159 L160 134Z" fill="#b97851" />
+      <path
+        d="M128 132 L130 164 Q148 178 169 162 L166 132Z"
+        fill="url(#teacherSkin)"
+      />
+
+      {/* Body / jacket */}
+      <path
+        d="M108 158 Q124 146 145 148 L169 148 Q191 151 205 169 L218 310 Q151 330 83 310 L96 178Z"
+        fill="url(#teacherSuit)"
+        stroke="#172a43"
+        strokeWidth="2"
+      />
+
+      {/* Shirt */}
+      <path
+        d="M132 151 L148 169 L165 150 L179 164 L165 211 L148 225 L131 210 L117 164Z"
+        fill="url(#teacherShirt)"
+      />
+
+      {/* Tie */}
+      <path
+        d="M143 164 L153 164 L158 177 L151 188 L159 248 L149 260 L139 248 L147 188 L139 177Z"
+        fill="#b4534b"
+      />
+      <path d="M143 164 L153 164 L151 174 L145 174Z" fill="#8f3837" />
+
+      {/* Jacket lapels */}
+      <path
+        d="M109 158 L132 151 L148 174 L128 211 L103 181Z"
+        fill="#405976"
+        stroke="#1c314a"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M169 151 L191 159 L205 181 L178 211 L153 174Z"
+        fill="#405976"
+        stroke="#1c314a"
+        strokeWidth="1.5"
+      />
+
+      {/* Jacket details */}
+      <path d="M99 214 L112 226 L105 296" stroke="#647b96" strokeWidth="2" fill="none" opacity=".7" />
+      <path d="M197 214 L184 226 L192 296" stroke="#647b96" strokeWidth="2" fill="none" opacity=".7" />
+      <path d="M174 238 L192 242" stroke="#91a4b8" strokeWidth="2" />
+      <circle cx="178" cy="254" r="2" fill="#cbd5e1" />
+      <circle cx="178" cy="267" r="2" fill="#cbd5e1" />
 
       {/* Left arm */}
       <g className={speaking ? 'teacher-arm-left' : ''}>
         <path
-          d="M105 174 Q88 174 82 196 L67 252 Q62 267 76 271 Q89 273 94 258 L118 207Z"
-          fill="url(#thobe)"
-          stroke="#cbd5e1"
+          d="M104 168 Q87 168 80 189 L61 246 Q55 263 70 270 Q84 275 92 258 L120 201Z"
+          fill="url(#teacherSuit)"
+          stroke="#1d3048"
           strokeWidth="2"
         />
-        <path d="M68 250 Q61 265 75 274 Q87 277 94 261 L89 248Z" fill="#b97851" />
+        <path d="M62 246 Q54 263 69 273 Q84 279 93 259 L84 244Z" fill="url(#teacherSkin)" />
+        <path d="M69 266 Q78 270 87 261" stroke="#b97755" strokeWidth="2" fill="none" />
       </g>
 
       {/* Right arm */}
       <g className={speaking ? 'teacher-arm-right' : ''}>
         <path
-          d="M188 174 Q211 177 216 197 L231 232 Q237 246 224 253 Q211 258 205 243 L181 209Z"
-          fill="url(#thobe)"
-          stroke="#cbd5e1"
+          d="M194 169 Q211 170 218 191 L239 232 Q247 248 233 258 Q219 265 210 248 L181 203Z"
+          fill="url(#teacherSuit)"
+          stroke="#1d3048"
           strokeWidth="2"
         />
-        <path d="M224 238 Q237 244 234 256 Q230 269 217 263 L207 249Z" fill="#b97851" />
-        <path d="M222 253 Q231 245 235 253 Q237 261 228 266 L219 263Z" fill="#b97851" />
+        <path d="M235 235 Q248 247 237 261 Q226 272 214 254 L210 242Z" fill="url(#teacherSkin)" />
+        <path d="M222 257 Q232 263 239 251" stroke="#b97755" strokeWidth="2" fill="none" />
       </g>
 
-      {/* Head */}
-      <ellipse cx="146" cy="99" rx="48" ry="55" fill="#b97851" />
+      {/* Head and ears */}
+      <ellipse cx="105" cy="99" rx="9" ry="15" fill="#c88761" />
+      <ellipse cx="195" cy="99" rx="9" ry="15" fill="#c88761" />
+      <ellipse cx="150" cy="99" rx="48" ry="58" fill="url(#teacherSkin)" />
 
-      {/* Ghutra */}
+      {/* Hair */}
       <path
-        d="M97 91 Q91 35 143 24 Q195 29 196 88 L185 143 Q173 131 164 117 L159 73 Q144 91 125 75 L112 139 Q100 127 97 91Z"
-        fill="url(#ghutra)"
-        stroke="#cbd5e1"
-        strokeWidth="2"
+        d="M102 93 Q96 43 133 34 Q172 22 193 55 Q202 70 198 96 L187 78 Q178 69 170 64 Q147 77 118 68 L109 91Z"
+        fill="url(#teacherHair)"
       />
-      <path d="M102 66 Q146 42 190 68" fill="none" stroke="#d6dee6" strokeWidth="3" />
-      <path d="M103 83 Q116 73 127 75" fill="none" stroke="#d6dee6" strokeWidth="2" />
+      <path d="M111 68 Q143 49 181 62" stroke="#45515f" strokeWidth="3" fill="none" opacity=".6" />
 
-      {/* Agal */}
-      <path
-        d="M105 58 Q145 42 187 59"
-        fill="none"
-        stroke="#171717"
-        strokeWidth="8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M108 64 Q146 49 184 65"
-        fill="none"
-        stroke="#292524"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
+      {/* Eyebrows */}
+      <path d="M121 91 Q132 85 140 91" stroke="#49342c" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+      <path d="M160 91 Q170 85 179 91" stroke="#49342c" strokeWidth="3.5" strokeLinecap="round" fill="none" />
 
-      {/* Face */}
-      <ellipse cx="127" cy="101" rx="4" ry="5" fill="#33251e" />
-      <ellipse cx="166" cy="101" rx="4" ry="5" fill="#33251e" />
-      <path d="M140 109 Q145 113 150 109" fill="none" stroke="#925b3e" strokeWidth="2" />
+      {/* Eyes */}
+      <ellipse cx="132" cy="102" rx="4.5" ry="5.5" fill="#26313b" />
+      <ellipse cx="168" cy="102" rx="4.5" ry="5.5" fill="#26313b" />
+      <circle cx="133" cy="100" r="1.5" fill="white" />
+      <circle cx="169" cy="100" r="1.5" fill="white" />
+
+      {/* Nose */}
+      <path d="M149 105 Q143 119 149 121 Q154 123 158 119" stroke="#b97956" strokeWidth="2" fill="none" strokeLinecap="round" />
 
       {/* Smile / talking mouth */}
       {speaking ? (
         <ellipse
-          cx="146"
-          cy="128"
-          rx="7"
-          ry="9"
-          fill="#5c2525"
+          cx="150"
+          cy="135"
+          rx="8"
+          ry="10"
+          fill="#713b3b"
           className="teacher-mouth"
         />
       ) : (
         <path
-          d="M134 125 Q146 137 158 125"
+          d="M136 132 Q150 144 164 132"
           fill="none"
-          stroke="#713c32"
+          stroke="#8b4b45"
           strokeWidth="3"
           strokeLinecap="round"
         />
       )}
 
-      {/* Beard */}
+      {/* Subtle beard */}
       <path
-        d="M119 132 Q123 155 146 158 Q170 155 175 132 Q165 145 146 145 Q130 145 119 132Z"
-        fill="#51392e"
-        opacity=".92"
+        d="M116 130 Q120 158 150 162 Q180 158 184 130 Q176 145 166 148 Q150 155 134 148 Q123 143 116 130Z"
+        fill="#39404a"
+        opacity=".82"
       />
+
+      {/* Collar details */}
+      <path d="M132 151 L147 168 L139 179 L125 158Z" fill="#f8fafc" />
+      <path d="M168 151 L153 168 L161 179 L176 158Z" fill="#f8fafc" />
     </svg>
   )
 }
@@ -171,18 +225,33 @@ export function LessonCompanionView() {
   const [pageIndex, setPageIndex] = useState(0)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [isFinished, setIsFinished] = useState(false)
+  const [countdown, setCountdown] = useState<number | null>(null)
 
+  const stageRef = useRef<HTMLDivElement>(null)
   const currentUtterance = useRef<SpeechSynthesisUtterance | null>(null)
   const runId = useRef(0)
+  const countdownTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stopSpeaking = () => {
     runId.current += 1
+
+    if (countdownTimer.current) {
+      clearTimeout(countdownTimer.current)
+      countdownTimer.current = null
+    }
+
     window.speechSynthesis?.cancel()
     currentUtterance.current = null
+
     setIsSpeaking(false)
+    setCountdown(null)
   }
 
-  const speakPages = (textPages: string[], index: number, currentRun: number) => {
+  const speakPages = (
+    textPages: string[],
+    index: number,
+    currentRun: number
+  ) => {
     if (currentRun !== runId.current) return
 
     if (index >= textPages.length) {
@@ -208,13 +277,14 @@ export function LessonCompanionView() {
     if (arabicVoice) utterance.voice = arabicVoice
 
     utterance.onstart = () => {
-      if (currentRun === runId.current) setIsSpeaking(true)
+      if (currentRun === runId.current) {
+        setIsSpeaking(true)
+      }
     }
 
     utterance.onend = () => {
       if (currentRun !== runId.current) return
 
-      // Move to the next board page only after this page finishes speaking.
       speakPages(textPages, index + 1, currentRun)
     }
 
@@ -229,25 +299,55 @@ export function LessonCompanionView() {
     window.speechSynthesis.speak(utterance)
   }
 
-  const startSpeaking = () => {
-    if (!summary.trim()) return
+  const startSpeaking = async () => {
+    if (!summary.trim() || countdown !== null) return
 
     if (!('speechSynthesis' in window)) {
       alert('المتصفح لا يدعم القراءة الصوتية')
       return
     }
 
+    if (!stageRef.current?.requestFullscreen) {
+      alert('المتصفح لا يدعم وضع ملء الشاشة')
+      return
+    }
+
     stopSpeaking()
 
-    const newPages = paginateText(summary)
     const currentRun = runId.current
+    const newPages = paginateText(summary)
 
     setPages(newPages)
     setPageIndex(0)
     setIsFinished(false)
-    setIsSpeaking(true)
 
-    speakPages(newPages, 0, currentRun)
+    try {
+      await stageRef.current.requestFullscreen()
+    } catch {
+      alert('تعذر فتح وضع ملء الشاشة. يرجى السماح للمتصفح باستخدام هذه الخاصية.')
+      return
+    }
+
+    if (currentRun !== runId.current) return
+
+    // Countdown starts only after fullscreen has opened.
+    const runCountdown = (number: number) => {
+      if (currentRun !== runId.current) return
+
+      if (number === 0) {
+        setCountdown(null)
+        speakPages(newPages, 0, currentRun)
+        return
+      }
+
+      setCountdown(number)
+
+      countdownTimer.current = setTimeout(() => {
+        runCountdown(number - 1)
+      }, 1000)
+    }
+
+    runCountdown(3)
   }
 
   const clearSummary = () => {
@@ -271,15 +371,21 @@ export function LessonCompanionView() {
   useEffect(() => {
     return () => {
       runId.current += 1
+
+      if (countdownTimer.current) {
+        clearTimeout(countdownTimer.current)
+      }
+
       window.speechSynthesis?.cancel()
     }
   }, [])
 
-  const visiblePages = pages.length > 0
-    ? pages
-    : summary.trim()
-      ? paginateText(summary)
-      : []
+  const visiblePages =
+    pages.length > 0
+      ? pages
+      : summary.trim()
+        ? paginateText(summary)
+        : []
 
   const currentPage = visiblePages[pageIndex] || ''
 
@@ -288,36 +394,70 @@ export function LessonCompanionView() {
       <style jsx global>{`
         @keyframes teacherTalk {
           0%, 100% { transform: scaleY(1); }
-          50% { transform: scaleY(0.72); }
+          50% { transform: scaleY(0.65); }
         }
 
         @keyframes teacherGesture {
           0%, 100% { transform: rotate(0deg); }
-          25% { transform: rotate(-9deg); }
-          50% { transform: rotate(8deg); }
-          75% { transform: rotate(-5deg); }
+          25% { transform: rotate(-7deg); }
+          50% { transform: rotate(7deg); }
+          75% { transform: rotate(-4deg); }
         }
 
         @keyframes teacherWave {
           0%, 100% { transform: rotate(0deg); }
-          50% { transform: rotate(-13deg); }
+          50% { transform: rotate(-10deg); }
+        }
+
+        @keyframes countdownPop {
+          0% { transform: scale(.55); opacity: 0; }
+          25% { transform: scale(1.08); opacity: 1; }
+          100% { transform: scale(1); opacity: 1; }
         }
 
         .teacher-mouth {
           transform-origin: center;
-          animation: teacherTalk 0.22s infinite;
+          animation: teacherTalk .22s infinite;
         }
 
         .teacher-arm-left {
           transform-box: fill-box;
           transform-origin: 80% 15%;
-          animation: teacherGesture 1.3s infinite ease-in-out;
+          animation: teacherGesture 1.5s infinite ease-in-out;
         }
 
         .teacher-arm-right {
           transform-box: fill-box;
           transform-origin: 15% 15%;
-          animation: teacherWave 1.5s infinite ease-in-out;
+          animation: teacherWave 1.8s infinite ease-in-out;
+        }
+
+        .classroom-stage:fullscreen {
+          width: 100vw;
+          height: 100vh;
+          max-width: none;
+          min-height: 100vh;
+          margin: 0;
+          padding: clamp(16px, 3vw, 44px);
+          border: 0;
+          border-radius: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: auto;
+          background: linear-gradient(145deg, #dceefa, #f1f5f9);
+        }
+
+        .classroom-stage:fullscreen .classroom-inner {
+          width: 100%;
+          max-width: 1500px;
+          min-height: min(90vh, 850px);
+          display: flex;
+          align-items: center;
+        }
+
+        .countdown-number {
+          animation: countdownPop .45s ease-out both;
         }
       `}</style>
 
@@ -338,12 +478,15 @@ export function LessonCompanionView() {
       </div>
 
       {/* Classroom scene */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-b from-sky-100 to-slate-100 p-4 shadow-sm md:p-8">
-        <div className="mx-auto flex min-h-[360px] max-w-5xl flex-col-reverse items-center justify-center gap-5 md:min-h-[440px] md:flex-row md:gap-8">
+      <div
+        ref={stageRef}
+        className="classroom-stage relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-b from-sky-100 to-slate-100 p-4 shadow-sm md:p-8"
+      >
+        <div className="classroom-inner mx-auto flex min-h-[360px] max-w-5xl flex-col-reverse items-center justify-center gap-5 md:min-h-[440px] md:flex-row md:gap-8">
 
           {/* Teacher */}
           <div className="flex w-full max-w-[230px] shrink-0 items-end justify-center md:w-[30%]">
-            <div className="h-[300px] w-full md:h-[380px]">
+            <div className="h-[300px] w-full md:h-[400px]">
               <TeacherCharacter speaking={isSpeaking} />
             </div>
           </div>
@@ -351,7 +494,7 @@ export function LessonCompanionView() {
           {/* Board */}
           <div className="w-full min-w-0 flex-1">
             <div className="rounded-xl border-[10px] border-[#85552f] bg-[#174b3b] p-3 shadow-xl md:border-[14px] md:p-5">
-              <div className="flex min-h-[230px] flex-col rounded-sm border border-white/15 bg-[#174b3b] p-4 md:min-h-[290px] md:p-6">
+              <div className="flex min-h-[230px] flex-col rounded-sm border border-white/15 bg-[#174b3b] p-4 md:min-h-[320px] md:p-6">
 
                 <div className="mb-4 flex items-center justify-between gap-2 border-b border-white/20 pb-3">
                   <span className="text-sm font-bold text-white md:text-base">
@@ -392,11 +535,13 @@ export function LessonCompanionView() {
                   </button>
 
                   <span className="text-xs text-emerald-100">
-                    {isSpeaking
-                      ? 'المعلم يشرح الآن...'
-                      : isFinished
-                        ? 'انتهى شرح الملخص'
-                        : 'جاهز للشرح'}
+                    {countdown !== null
+                      ? 'استعد للشرح...'
+                      : isSpeaking
+                        ? 'المعلم يشرح الآن...'
+                        : isFinished
+                          ? 'انتهى شرح الملخص'
+                          : 'جاهز للشرح'}
                   </span>
 
                   <button
@@ -413,6 +558,26 @@ export function LessonCompanionView() {
             </div>
           </div>
         </div>
+
+        {/* Fullscreen countdown */}
+        {countdown !== null && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/75 text-white backdrop-blur-sm">
+            <p className="mb-5 text-lg font-semibold md:text-2xl">
+              استعدوا.. سيبدأ المعلم الشرح
+            </p>
+
+            <div
+              key={countdown}
+              className="countdown-number flex h-36 w-36 items-center justify-center rounded-full border-4 border-white/40 bg-blue-600 text-7xl font-black shadow-2xl md:h-48 md:w-48 md:text-8xl"
+            >
+              {countdown}
+            </div>
+
+            <p className="mt-6 text-sm text-white/80">
+              يبدأ العرض بعد لحظات
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Summary controls */}
@@ -443,7 +608,7 @@ export function LessonCompanionView() {
           <button
             type="button"
             onClick={startSpeaking}
-            disabled={!summary.trim() || isSpeaking}
+            disabled={!summary.trim() || isSpeaking || countdown !== null}
             className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Volume2 size={18} />
@@ -453,7 +618,7 @@ export function LessonCompanionView() {
           <button
             type="button"
             onClick={stopSpeaking}
-            disabled={!isSpeaking}
+            disabled={!isSpeaking && countdown === null}
             className="flex items-center gap-2 rounded-xl border border-red-300 px-5 py-3 font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Square size={18} />
@@ -463,7 +628,7 @@ export function LessonCompanionView() {
           <button
             type="button"
             onClick={startSpeaking}
-            disabled={!summary.trim()}
+            disabled={!summary.trim() || countdown !== null}
             className="flex items-center gap-2 rounded-xl border border-blue-300 px-5 py-3 font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RotateCcw size={18} />
@@ -480,6 +645,12 @@ export function LessonCompanionView() {
             مسح الملخص
           </button>
         </div>
+
+        {countdown !== null && (
+          <p className="mt-4 text-sm font-medium text-blue-600">
+            يتم تجهيز العرض... {countdown}
+          </p>
+        )}
 
         {isSpeaking && (
           <p className="mt-4 flex items-center gap-2 text-sm font-medium text-blue-600">
