@@ -1,5 +1,5 @@
 
-name: Install 3D Libraries
+name: Install Gemini Library
 
 on:
   workflow_dispatch:
@@ -29,10 +29,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Add 3D libraries
-        run: |
-          pnpm add three @react-three/fiber @react-three/drei @react-three/rapier
-          pnpm add -D @types/three
+      - name: Add Google Gemini SDK
+        run: pnpm add @google/genai
 
       - name: Commit updated dependencies
         run: |
@@ -45,5 +43,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add package.json pnpm-lock.yaml
-          git commit -m "chore: install 3D animation libraries"
+          git commit -m "chore: install Google Gemini SDK"
           git push
