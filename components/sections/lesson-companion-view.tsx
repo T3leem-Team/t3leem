@@ -12,7 +12,31 @@ import {
   Minimize2,
   Sparkles,
   MousePointer2,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react'
+
+type ScenePlan = {
+  title: string
+  environment: 'garden'
+  characters: {
+    id: 'child' | 'pony'
+    position: [number, number, number]
+    actions: {
+      type:
+        | 'walk'
+        | 'stop'
+        | 'turn'
+        | 'reach'
+        | 'lower_head'
+        | 'idle'
+      start: number
+      duration: number
+      target?: string
+    }[]
+  }[]
+}
 
 const LessonCompanionScene = dynamic(
   () =>
@@ -33,6 +57,11 @@ export function LessonCompanionView() {
   const [expanded, setExpanded] = useState(false)
   const [sceneKey, setSceneKey] = useState(0)
 
+  const [scenePlan, setScenePlan] = useState<ScenePlan | null>(null)
+  const [generating, setGenerating] = useState(false)
+  const [error, setError] = useState('')
+  const [generated, setGenerated] = useState(false)
+
   const startScene = () => setPlaying(true)
 
   const stopScene = () => setPlaying(false)
@@ -41,6 +70,47 @@ export function LessonCompanionView() {
     setPlaying(false)
     setSceneKey((value) => value + 1)
     setPlaying(true)
+  }
+
+  const generateScene = async () => {
+    if (!summary.trim() || generating) return
+
+    setGenerating(true)
+    setError('')
+    setGenerated(false)
+    setPlaying(false)
+
+    try {
+      const response = await fetch('/api/lesson-companion/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: summary.trim(),
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || !data.success || !data.plan) {
+        throw new Error(
+          data.error || 'تعذر إنشاء المشهد بالذكاء الاصطناعي'
+        )
+      }
+
+      setScenePlan(data.plan as ScenePlan)
+      setSceneKey((value) => value + 1)
+      setGenerated(true)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'حدث خطأ أثناء الاتصال بالذكاء الاصطناعي'
+      )
+    } finally {
+      setGenerating(false)
+    }
   }
 
   return (
@@ -56,7 +126,7 @@ export function LessonCompanionView() {
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            مشاهد تعليمية تفاعلية ثلاثية الأبعاد
+            مشاهد تعليمية تفاعلية ثلاثية الأبعاد بالذكاء الاصطناعي
           </p>
         </div>
       </div>
@@ -71,11 +141,13 @@ export function LessonCompanionView() {
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
           <div>
             <h2 className="font-bold text-slate-800">
-              مشهد الحديقة
+              {scenePlan?.title || 'مشهد الحديقة'}
             </h2>
 
             <p className="text-xs text-slate-500">
-              طفل يقترب من مهر صغير ويتفاعل معه
+              {scenePlan
+                ? 'مشهد تم إنشاؤه بناءً على وصف المعلم'
+                : 'طفل يقترب من مهر صغير ويتفاعل معه'}
             </p>
           </div>
 
@@ -108,6 +180,7 @@ export function LessonCompanionView() {
           <LessonCompanionScene
             key={sceneKey}
             playing={playing}
+            plan={scenePlan}
           />
 
           <div className="pointer-events-none absolute bottom-4 right-4 left-4 flex flex-wrap items-center justify-between gap-3">
@@ -126,7 +199,7 @@ export function LessonCompanionView() {
           <button
             type="button"
             onClick={startScene}
-            disabled={playing}
+            disabled={playing || generating}
             className="flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Play size={18} />
@@ -146,7 +219,8 @@ export function LessonCompanionView() {
           <button
             type="button"
             onClick={restartScene}
-            className="flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
+            disabled={generating}
+            className="flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
           >
             <RotateCcw size={17} />
             إعادة المشهد
@@ -159,36 +233,69 @@ export function LessonCompanionView() {
           <Sparkles size={20} className="text-blue-600" />
 
           <h2 className="text-lg font-bold text-slate-800">
-            إعداد المشهد التعليمي
+            إنشاء مشهد بالذكاء الاصطناعي
           </h2>
         </div>
 
         <p className="mb-4 text-sm leading-7 text-slate-500">
-          اكتب وصف الدرس أو المشهد الذي تريد إنشاءه. سنربط هذه الخانة
-          بالذكاء الاصطناعي في المرحلة القادمة.
+          اكتب وصف المشهد الذي تريد إنشاءه. سيقوم Gemini بفهم طلبك
+          وتحويله إلى تسلسل حركات تنفذه الشخصيات ثلاثية الأبعاد.
         </p>
 
         <textarea
           value={summary}
-          onChange={(event) => setSummary(event.target.value)}
+          onChange={(event) => {
+            setSummary(event.target.value)
+            setGenerated(false)
+            setError('')
+          }}
           rows={5}
-          placeholder="مثال: طفل يذهب إلى الحديقة ويشاهد مهراً صغيراً، ثم يتعرف على الحيوانات..."
-          className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-base leading-8 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          maxLength={3000}
+          disabled={generating}
+          placeholder="مثال: أريد طفلاً يمشي في الحديقة باتجاه مهر صغير، ثم يتوقف ويمد يده ليلعب معه، وبعدها يخفض المهر رأسه باتجاه الطفل..."
+          className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-base leading-8 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
         />
+
+        <div className="mt-2 text-left text-xs text-slate-400">
+          {summary.length} / 3000
+        </div>
+
+        {error && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-700">
+            <AlertCircle size={19} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {generated && (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+            <CheckCircle2 size={19} />
+            تم إنشاء المشهد بنجاح. اضغط تشغيل لمشاهدة النتيجة.
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-400">
-            إنشاء المشاهد من الوصف بالذكاء الاصطناعي سيكون في المرحلة القادمة.
+            حالياً الشخصيات المتاحة: الطفل والمهر، والبيئة: الحديقة.
           </p>
 
           <button
             type="button"
-            disabled={!summary.trim()}
-            className="flex cursor-not-allowed items-center gap-2 rounded-xl bg-slate-200 px-5 py-3 font-semibold text-slate-500"
-            title="سيتم تفعيل هذه الخاصية لاحقاً"
+            onClick={generateScene}
+            disabled={!summary.trim() || generating}
+            className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
           >
-            <Sparkles size={18} />
-            إنشاء المشهد بالذكاء الاصطناعي
+            {generating ? (
+              <>
+                <Loader2 size={18} className="animate-spin" />
+                Gemini ينشئ المشهد...
+              </>
+            ) : (
+              <>
+                <Sparkles size={18} />
+                إنشاء المشهد بالذكاء الاصطناعي
+              </>
+            )}
           </button>
         </div>
       </section>
