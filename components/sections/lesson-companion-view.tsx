@@ -3,6 +3,7 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
+import type { ScenePlan } from '@/app/(dashboard)/lesson-companion/lesson-companion-scene'
 import {
   BookOpen,
   Play,
@@ -17,28 +18,6 @@ import {
   AlertCircle,
   SkipBack,
 } from 'lucide-react'
-
-type ScenePlan = {
-  title: string
-  duration: number
-  environment: string
-  characters: {
-    id: string
-    position: [number, number, number]
-    color?: string
-    actions: {
-      type: string
-      start: number
-      duration: number
-    }[]
-  }[]
-  objects: {
-    type: string
-    position: [number, number, number]
-    scale?: number
-    color?: string
-  }[]
-}
 
 const LessonCompanionScene = dynamic(
   () => import('@/app/(dashboard)/lesson-companion/lesson-companion-scene'),
@@ -89,14 +68,18 @@ export function LessonCompanionView() {
     setPlaying(true)
   }
 
-  const pauseScene = () => setPlaying(false)
+  const pauseScene = () => {
+    setPlaying(false)
+  }
 
   const restartScene = () => {
     setPlaying(false)
     setCurrentTime(0)
     setSceneKey((value) => value + 1)
 
-    requestAnimationFrame(() => setPlaying(true))
+    requestAnimationFrame(() => {
+      setPlaying(true)
+    })
   }
 
   const handleTimeUpdate = (time: number) => {
@@ -107,7 +90,10 @@ export function LessonCompanionView() {
 
   const seekScene = (value: number) => {
     setCurrentTime(value)
-    if (value >= duration) setPlaying(false)
+
+    if (value >= duration) {
+      setPlaying(false)
+    }
   }
 
   const generateScene = async () => {
@@ -121,8 +107,12 @@ export function LessonCompanionView() {
     try {
       const response = await fetch('/api/lesson-companion/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: summary.trim() }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: summary.trim(),
+        }),
       })
 
       const data = await response.json()
@@ -177,6 +167,7 @@ export function LessonCompanionView() {
             <h2 className="font-bold text-slate-800">
               {scenePlan?.title || 'المشهد التعليمي'}
             </h2>
+
             <p className="text-xs text-slate-500">
               {scenePlan
                 ? `بيئة: ${scenePlan.environment} · ${scenePlan.characters.length} شخصية · ${scenePlan.objects.length} عنصر`
@@ -189,7 +180,11 @@ export function LessonCompanionView() {
             onClick={() => setExpanded((value) => !value)}
             className="flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
           >
-            {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            {expanded ? (
+              <Minimize2 size={17} />
+            ) : (
+              <Maximize2 size={17} />
+            )}
             {expanded ? 'تصغير' : 'توسيع المشهد'}
           </button>
         </div>
@@ -233,7 +228,9 @@ export function LessonCompanionView() {
               max={Math.max(duration, 1)}
               step={0.1}
               value={Math.min(currentTime, duration || 0)}
-              onChange={(event) => seekScene(Number(event.target.value))}
+              onChange={(event) =>
+                seekScene(Number(event.target.value))
+              }
               disabled={!scenePlan}
               className="h-2 min-w-0 flex-1 cursor-pointer accent-blue-600 disabled:cursor-not-allowed"
               aria-label="موضع المشهد"
