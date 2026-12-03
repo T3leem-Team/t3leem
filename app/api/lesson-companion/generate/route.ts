@@ -28,32 +28,15 @@ const characterIds = [
 ] as const
 
 const objectTypes = [
-  'tree',
-  'flower',
-  'ball',
-  'table',
-  'chair',
-  'rocket',
-  'planet',
-  'house',
-  'plant',
-  'rock',
-  'coral',
-  'star',
-  'cloud',
-  'goal',
-  'book',
+  'tree', 'flower', 'ball', 'table', 'chair',
+  'rocket', 'planet', 'house', 'plant', 'rock',
+  'coral', 'star', 'cloud', 'goal', 'book',
   'microscope',
 ] as const
 
 const actionTypes = [
-  'walk',
-  'turn',
-  'jump',
-  'wave',
-  'reach',
-  'lower_head',
-  'idle',
+  'walk', 'turn', 'jump', 'wave',
+  'reach', 'lower_head', 'idle',
 ] as const
 
 type ScenePlan = {
@@ -110,9 +93,7 @@ function validateScenePlan(data: unknown): data is ScenePlan {
     plan.characters.length > 5 ||
     !Array.isArray(plan.objects) ||
     plan.objects.length > 30
-  ) {
-    return false
-  }
+  ) return false
 
   const ids = new Set<string>()
 
@@ -128,10 +109,9 @@ function validateScenePlan(data: unknown): data is ScenePlan {
       !Array.isArray(item.actions) ||
       item.actions.length > 20 ||
       (item.color !== undefined &&
-        (typeof item.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(item.color)))
-    ) {
-      return false
-    }
+        (typeof item.color !== 'string' ||
+          !/^#[0-9a-fA-F]{6}$/.test(item.color)))
+    ) return false
 
     ids.add(item.id as string)
 
@@ -151,9 +131,7 @@ function validateScenePlan(data: unknown): data is ScenePlan {
         step.duration < 0 ||
         step.duration > 60 ||
         step.start + step.duration > plan.duration + 1
-      ) {
-        return false
-      }
+      ) return false
     }
   }
 
@@ -171,13 +149,37 @@ function validateScenePlan(data: unknown): data is ScenePlan {
           item.scale < 0.2 ||
           item.scale > 4)) ||
       (item.color !== undefined &&
-        (typeof item.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(item.color)))
-    ) {
-      return false
-    }
+        (typeof item.color !== 'string' ||
+          !/^#[0-9a-fA-F]{6}$/.test(item.color)))
+    ) return false
   }
 
   return true
+}
+
+// تحقق مبدئي من عدم إعادة المشهد الافتراضي لموضوع مختلف
+function isDefaultSceneForUnrelatedPrompt(
+  prompt: string,
+  plan: ScenePlan
+) {
+  const text = prompt.toLowerCase()
+
+  const gardenKeywords = [
+    'حديقة', 'زراعة', 'نبات', 'زهرة',
+    'أشجار', 'مهر', 'حصان', 'garden',
+    'plant', 'flower', 'horse',
+  ]
+
+  const isGardenTopic = gardenKeywords.some((word) =>
+    text.includes(word)
+  )
+
+  const isDefaultScene =
+    plan.environment === 'garden' &&
+    plan.characters.some((c) => c.id === 'child') &&
+    plan.characters.some((c) => c.id === 'pony')
+
+  return isDefaultScene && !isGardenTopic
 }
 
 export async function POST(request: NextRequest) {
@@ -211,54 +213,67 @@ export async function POST(request: NextRequest) {
 
     const ai = new GoogleGenAI({ apiKey })
 
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: `
-أنت مخرج ومخطط مشاهد تعليمية ثلاثية الأبعاد.
+    const generatePlan = async (retry: boolean) => {
+      const response = await ai.models.generateContent({
+        model: MODEL,
+        contents: `
+أنت مخرج محترف لمشاهد تعليمية ثلاثية الأبعاد.
 
-حوّل وصف المعلم إلى خطة مشهد قابلة للتنفيذ بواسطة محرك Three.js.
+مهمتك تحويل طلب المعلم إلى مشهد بصري مناسب للموضوع.
 
-يجب أن تختار البيئة والشخصيات والعناصر المناسبة للفكرة نفسها.
-لا تستخدم الحديقة والطفل والمهر تلقائياً. اختر ما يناسب الدرس.
+طلب المعلم:
+"${prompt}"
 
-البيئات المتاحة:
+${retry ? `
+تنبيه مهم: إجابتك السابقة كانت غير مناسبة للموضوع.
+لا تكررها. أعد تحليل طلب المعلم من الصفر.
+` : ''}
+
+قواعد إلزامية:
+1. حدد موضوع الدرس أولاً ثم اختر البيئة المناسبة له.
+2. لا تستخدم garden أو child أو pony كاختيار افتراضي.
+3. لا تستخدم الحديقة إلا إذا كان الموضوع يتحدث عن حديقة أو زراعة أو نباتات.
+4. لا تستخدم الطفل والمهر معاً إلا إذا طلب المعلم ذلك أو كانا مناسبين جداً للموضوع.
+5. إذا كان الموضوع عن الفضاء اختر space، واستخدم astronaut مع rocket وplanet وstar.
+6. إذا كان عن البحار اختر underwater واستخدم fish وcoral.
+7. إذا كان عن العلوم والتجارب اختر laboratory واستخدم scientist وmicroscope.
+8. إذا كان عن الرياضة اختر playground واستخدم player وball وgoal.
+9. إذا كان عن الزراعة اختر farm أو garden واستخدم plant وtree.
+10. يجب أن تحتوي الخطة على 3 عناصر بصرية على الأقل مرتبطة بالموضوع.
+11. اجعل كل حركة منطقية ومتتابعة.
+12. لا تختر البيئة والشخصيات بناءً على المثال الموجود في صيغة JSON.
+13. اختر فقط الأنواع المسموحة أدناه.
+
+البيئات:
 ${environments.join(', ')}
 
-الشخصيات المتاحة:
+الشخصيات:
 ${characterIds.join(', ')}
 
-العناصر المتاحة:
+العناصر:
 ${objectTypes.join(', ')}
 
-الحركات المتاحة:
+الحركات:
 ${actionTypes.join(', ')}
 
-قواعد:
-- أنشئ مشهداً متكاملاً يناسب وصف المعلم.
-- اختر من شخصية إلى خمس شخصيات فقط.
-- اختر حتى 30 عنصراً بصرياً.
-- اجعل كل شخصية مختلفة في موقعها.
-- اجعل الحركات متتابعة ومنطقية.
-- استخدم إحداثيات [x,y,z] بين -12 و12.
-- اجعل مدة المشهد بين 3 و120 ثانية.
-- start و duration بالثواني.
-- اجعل نهاية الحركات ضمن مدة المشهد.
-- يمكن تحديد لون الشخصية أو العنصر بصيغة HEX مثل #ffcc00.
-- لا تضف أي نوع شخصية أو عنصر أو حركة غير موجود في القوائم.
-- لا تكتب HTML أو JavaScript أو أكواد برمجية.
-- أعد JSON صالحاً فقط دون Markdown أو شرح خارجه.
-- اجعل العنوان باللغة العربية.
+الشروط:
+- من شخصية إلى 5 شخصيات.
+- من 3 إلى 30 عنصراً.
+- مدة المشهد من 10 إلى 60 ثانية.
+- إحداثيات المواقع [x,y,z] بين -12 و12.
+- start وduration بالثواني.
+- العنوان باللغة العربية.
+- أعد JSON فقط دون Markdown.
 
-صيغة JSON:
+هيكل JSON:
 {
-  "title": "عنوان المشهد",
+  "title": "عنوان عربي مناسب للموضوع",
   "duration": 20,
-  "environment": "classroom",
+  "environment": "space",
   "characters": [
     {
-      "id": "scientist",
+      "id": "astronaut",
       "position": [-2, 0, 0],
-      "color": "#2876c7",
       "actions": [
         { "type": "walk", "start": 0, "duration": 4 },
         { "type": "wave", "start": 5, "duration": 2 }
@@ -266,45 +281,56 @@ ${actionTypes.join(', ')}
     }
   ],
   "objects": [
-    {
-      "type": "microscope",
-      "position": [1, 0, 0],
-      "scale": 1
-    }
+    { "type": "rocket", "position": [2, 0, 0], "scale": 1 },
+    { "type": "planet", "position": [4, 2, -2], "scale": 1 },
+    { "type": "star", "position": [-4, 3, -2], "scale": 1 }
   ]
 }
+        `,
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.8,
+          maxOutputTokens: 4000,
+        },
+      })
 
-طلب المعلم:
-${prompt}
-      `,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.3,
-        maxOutputTokens: 4000,
-      },
-    })
+      if (!response.text) {
+        throw new Error('لم يرجع Gemini خطة للمشهد')
+      }
 
-    const output = response.text
+      return JSON.parse(response.text)
+    }
 
-    if (!output) {
+    let rawPlan = await generatePlan(false)
+
+    if (!validateScenePlan(rawPlan)) {
       return NextResponse.json(
-        { error: 'لم يرجع Gemini خطة للمشهد' },
+        { error: 'Gemini أعاد خطة غير متوافقة مع محرك المشاهد.' },
         { status: 502 }
       )
     }
 
-    const plan = JSON.parse(output)
+    if (isDefaultSceneForUnrelatedPrompt(prompt, rawPlan)) {
+      rawPlan = await generatePlan(true)
 
-    if (!validateScenePlan(plan)) {
-      return NextResponse.json(
-        { error: 'الخطة الناتجة غير متوافقة مع محرك المشاهد الحالي. حاول وصفاً أبسط.' },
-        { status: 502 }
-      )
+      if (!validateScenePlan(rawPlan)) {
+        return NextResponse.json(
+          { error: 'تعذر إنشاء مشهد مناسب للفكرة. حاول وصفاً أوضح.' },
+          { status: 502 }
+        )
+      }
+
+      if (isDefaultSceneForUnrelatedPrompt(prompt, rawPlan)) {
+        return NextResponse.json(
+          { error: 'النموذج كرر مشهداً غير مناسب. حاول مرة أخرى.' },
+          { status: 502 }
+        )
+      }
     }
 
     return NextResponse.json({
       success: true,
-      plan,
+      plan: rawPlan,
     })
   } catch (error) {
     console.error('Lesson Companion Generation Error:', error)
