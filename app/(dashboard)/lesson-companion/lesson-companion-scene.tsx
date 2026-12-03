@@ -1,694 +1,539 @@
 
 'use client'
 
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { MutableRefObject } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { OrbitControls, ContactShadows } from '@react-three/drei'
+import { ContactShadows, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 
-type SceneAction = {
-  type:
-    | 'walk'
-    | 'stop'
-    | 'turn'
-    | 'reach'
-    | 'lower_head'
-    | 'idle'
-  start: number
-  duration: number
-  target?: string
-}
+type ActionType =
+  | 'walk'
+  | 'turn'
+  | 'jump'
+  | 'wave'
+  | 'reach'
+  | 'lower_head'
+  | 'idle'
 
-type SceneCharacter = {
-  id: 'child' | 'pony'
+type Character = {
+  id: string
   position: [number, number, number]
-  actions: SceneAction[]
+  color?: string
+  actions: {
+    type: ActionType
+    start: number
+    duration: number
+  }[]
 }
 
-type ScenePlan = {
+type SceneObject = {
+  type: string
+  position: [number, number, number]
+  scale?: number
+  color?: string
+}
+
+export type ScenePlan = {
   title: string
-  environment: 'garden'
-  characters: SceneCharacter[]
+  duration: number
+  environment: string
+  characters: Character[]
+  objects: SceneObject[]
 }
 
 type AnimationState = {
   elapsed: number
   playing: boolean
-  wasPlaying: boolean
   plan: ScenePlan | null
 }
 
 type AnimationRef = MutableRefObject<AnimationState>
 
-function smoothStep(value: number) {
+const environmentStyles: Record<
+  string,
+  { ground: string; sky: string; fog: string }
+> = {
+  garden: { ground: '#78ae69', sky: '#c7e7fa', fog: '#c7e7fa' },
+  classroom: { ground: '#c6b49a', sky: '#dceaf5', fog: '#dceaf5' },
+  space: { ground: '#171b38', sky: '#080d24', fog: '#080d24' },
+  underwater: { ground: '#187b9c', sky: '#65c8dc', fog: '#65c8dc' },
+  farm: { ground: '#a1b96c', sky: '#c7e7fa', fog: '#c7e7fa' },
+  playground: { ground: '#79a85d', sky: '#c7e7fa', fog: '#c7e7fa' },
+  laboratory: { ground: '#b8c6d3', sky: '#e1edf5', fog: '#e1edf5' },
+}
+
+const defaultColors: Record<string, string> = {
+  child: '#2876c7',
+  pony: '#b97949',
+  robot: '#8b9baa',
+  astronaut: '#e5e7eb',
+  scientist: '#f2f5f7',
+  player: '#e34c4c',
+  fish: '#f49a35',
+}
+
+function smooth(value: number) {
   const t = THREE.MathUtils.clamp(value, 0, 1)
   return t * t * (3 - 2 * t)
 }
 
-function getCharacter(
-  animation: AnimationState,
-  id: 'child' | 'pony'
-) {
-  return animation.plan?.characters.find(
-    (character) => character.id === id
-  )
-}
-
 function getActionProgress(
   animation: AnimationState,
-  id: 'child' | 'pony',
-  type: SceneAction['type']
+  character: Character,
+  type: ActionType
 ) {
-  const character = getCharacter(animation, id)
-
-  if (!character) return 0
-
-  let progress = 0
-
-  for (const action of character.actions) {
-    if (action.type !== type) continue
-
-    const duration = Math.max(action.duration, 0.001)
-
-    const current = smoothStep(
-      (animation.elapsed - action.start) / duration
-    )
-
-    progress = Math.max(progress, current)
-  }
-
-  return progress
+  return Math.max(
+    0,
+    ...character.actions
+      .filter((action) => action.type === type)
+      .map((action) =>
+        smooth(
+          (animation.elapsed - action.start) /
+            Math.max(action.duration, 0.001)
+        )
+      )
+  )
 }
 
-function isActionActive(
-  animation: AnimationState,
-  id: 'child' | 'pony',
-  type: SceneAction['type']
-) {
-  const character = getCharacter(animation, id)
-
-  if (!character) return false
-
+function isWalking(animation: AnimationState, character: Character) {
   return character.actions.some(
     (action) =>
-      action.type === type &&
+      action.type === 'walk' &&
       animation.elapsed >= action.start &&
-      animation.elapsed < action.start + Math.max(action.duration, 0.1)
+      animation.elapsed < action.start + action.duration
   )
 }
 
-function getWalkOffset(
-  animation: AnimationState,
-  id: 'child' | 'pony'
-) {
-  const character = getCharacter(animation, id)
-
-  if (!character) return 0
-
-  const direction = id === 'child' ? 1.5 : -0.8
-
-  return character.actions
-    .filter((action) => action.type === 'walk')
-    .reduce((total, action) => {
-      const progress = smoothStep(
-        (animation.elapsed - action.start) /
-          Math.max(action.duration, 0.001)
-      )
-
-      return total + direction * progress
-    }, 0)
-}
-
-function getInitialPosition(
-  animation: AnimationState,
-  id: 'child' | 'pony',
-  fallback: [number, number, number]
-): [number, number, number] {
-  const character = getCharacter(animation, id)
-  return character?.position ?? fallback
-}
-
-function Tree({
-  position,
-  scale = 1,
-}: {
-  position: [number, number, number]
-  scale?: number
-}) {
+function Ground({ color }: { color: string }) {
   return (
-    <group position={position} scale={scale}>
-      <mesh position={[0, 1, 0]} castShadow>
-        <cylinderGeometry args={[0.13, 0.2, 2, 10]} />
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, -0.06, 0]}
+      receiveShadow
+    >
+      <planeGeometry args={[30, 30]} />
+      <meshStandardMaterial color={color} roughness={1} />
+    </mesh>
+  )
+}
+
+function Tree({ color = '#398451' }: { color?: string }) {
+  return (
+    <group>
+      <mesh position={[0, 0.75, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.19, 1.5, 10]} />
         <meshStandardMaterial color="#805333" />
       </mesh>
-
-      <mesh position={[0, 2.2, 0]} castShadow>
-        <sphereGeometry args={[0.85, 16, 16]} />
-        <meshStandardMaterial color="#398451" roughness={1} />
-      </mesh>
-
-      <mesh position={[-0.42, 2.05, 0.2]} castShadow>
-        <sphereGeometry args={[0.48, 12, 12]} />
-        <meshStandardMaterial color="#4d9b5e" />
-      </mesh>
-
-      <mesh position={[0.42, 2.05, -0.15]} castShadow>
-        <sphereGeometry args={[0.48, 12, 12]} />
-        <meshStandardMaterial color="#347747" />
+      <mesh position={[0, 1.85, 0]} castShadow>
+        <sphereGeometry args={[0.72, 16, 16]} />
+        <meshStandardMaterial color={color} />
       </mesh>
     </group>
   )
 }
 
-function Flower({
-  position,
-  color,
-}: {
-  position: [number, number, number]
-  color: string
-}) {
+function Rocket({ color = '#e5e7eb' }: { color?: string }) {
   return (
-    <group position={position}>
-      {Array.from({ length: 5 }).map((_, i) => {
-        const angle = (i * Math.PI * 2) / 5
+    <group rotation={[0, 0, -Math.PI / 2]}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.25, 0.25, 1.3, 16]} />
+        <meshStandardMaterial color={color} metalness={0.3} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.8, 0]}>
+        <coneGeometry args={[0.25, 0.45, 16]} />
+        <meshStandardMaterial color="#e34c4c" />
+      </mesh>
+      <mesh position={[0, -0.65, 0]}>
+        <coneGeometry args={[0.32, 0.4, 4]} />
+        <meshStandardMaterial color="#e34c4c" />
+      </mesh>
+    </group>
+  )
+}
 
-        return (
-          <mesh
-            key={i}
-            position={[
-              Math.cos(angle) * 0.12,
-              0.32,
-              Math.sin(angle) * 0.12,
-            ]}
-          >
-            <sphereGeometry args={[0.09, 8, 8]} />
-            <meshStandardMaterial color={color} />
+function SceneProp({ item }: { item: SceneObject }) {
+  const scale = item.scale ?? 1
+  const color = item.color
+
+  return (
+    <group position={item.position} scale={scale}>
+      {item.type === 'tree' && <Tree color={color} />}
+
+      {item.type === 'flower' && (
+        <group>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <mesh
+              key={i}
+              position={[
+                Math.cos((i * Math.PI * 2) / 5) * 0.15,
+                0.35,
+                Math.sin((i * Math.PI * 2) / 5) * 0.15,
+              ]}
+            >
+              <sphereGeometry args={[0.12, 10, 10]} />
+              <meshStandardMaterial color={color || '#ef9bbd'} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.35, 0]}>
+            <sphereGeometry args={[0.08, 10, 10]} />
+            <meshStandardMaterial color="#facc15" />
           </mesh>
-        )
-      })}
+          <mesh position={[0, 0.15, 0]}>
+            <cylinderGeometry args={[0.025, 0.025, 0.3, 8]} />
+            <meshStandardMaterial color="#39834c" />
+          </mesh>
+        </group>
+      )}
 
-      <mesh position={[0, 0.32, 0]}>
-        <sphereGeometry args={[0.075, 8, 8]} />
-        <meshStandardMaterial color="#facc15" />
-      </mesh>
+      {item.type === 'ball' && (
+        <mesh position={[0, 0.35, 0]} castShadow>
+          <sphereGeometry args={[0.35, 24, 24]} />
+          <meshStandardMaterial color={color || '#e34c4c'} />
+        </mesh>
+      )}
 
-      <mesh position={[0, 0.13, 0]}>
-        <cylinderGeometry args={[0.018, 0.018, 0.3, 6]} />
-        <meshStandardMaterial color="#39834c" />
-      </mesh>
+      {(item.type === 'table' || item.type === 'chair') && (
+        <group>
+          <mesh position={[0, 0.8, 0]} castShadow>
+            <boxGeometry
+              args={item.type === 'table' ? [1.5, 0.14, 0.9] : [0.8, 0.12, 0.8]}
+            />
+            <meshStandardMaterial color={color || '#a8794d'} />
+          </mesh>
+          {[-0.55, 0.55].map((x) =>
+            [-0.3, 0.3].map((z) => (
+              <mesh key={`${x}-${z}`} position={[x, 0.38, z]}>
+                <cylinderGeometry args={[0.045, 0.045, 0.75, 8]} />
+                <meshStandardMaterial color="#805333" />
+              </mesh>
+            ))
+          )}
+        </group>
+      )}
+
+      {item.type === 'rocket' && <Rocket color={color} />}
+
+      {(item.type === 'planet' || item.type === 'rock') && (
+        <mesh position={[0, 0.55, 0]} castShadow>
+          <sphereGeometry args={[item.type === 'planet' ? 0.8 : 0.55, 24, 20]} />
+          <meshStandardMaterial
+            color={color || (item.type === 'planet' ? '#8b78d0' : '#777b83')}
+            roughness={0.85}
+          />
+        </mesh>
+      )}
+
+      {item.type === 'house' && (
+        <group>
+          <mesh position={[0, 0.65, 0]} castShadow>
+            <boxGeometry args={[1.4, 1.3, 1.2]} />
+            <meshStandardMaterial color={color || '#e6c69b'} />
+          </mesh>
+          <mesh position={[0, 1.5, 0]} rotation={[0, Math.PI / 4, 0]}>
+            <coneGeometry args={[1.05, 0.8, 4]} />
+            <meshStandardMaterial color="#a64d42" />
+          </mesh>
+        </group>
+      )}
+
+      {(item.type === 'plant' || item.type === 'coral') && (
+        <group>
+          <mesh position={[0, 0.6, 0]}>
+            <cylinderGeometry args={[0.08, 0.12, 1.2, 8]} />
+            <meshStandardMaterial color={color || '#398451'} />
+          </mesh>
+          {[-0.35, 0.35].map((x) => (
+            <mesh key={x} position={[x, 0.9, 0]} rotation={[0, 0, x]}>
+              <capsuleGeometry args={[0.09, 0.55, 4, 8]} />
+              <meshStandardMaterial color={color || '#48a66b'} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {(item.type === 'star' || item.type === 'cloud') && (
+        <mesh position={[0, 1, 0]}>
+          <sphereGeometry args={[0.45, 16, 16]} />
+          <meshStandardMaterial
+            color={color || (item.type === 'star' ? '#facc15' : '#ffffff')}
+            emissive={item.type === 'star' ? '#eab308' : '#000000'}
+          />
+        </mesh>
+      )}
+
+      {(item.type === 'goal' || item.type === 'book' || item.type === 'microscope') && (
+        <mesh position={[0, 0.5, 0]} castShadow>
+          <boxGeometry
+            args={
+              item.type === 'goal'
+                ? [1.4, 1.3, 0.12]
+                : item.type === 'book'
+                  ? [0.8, 0.12, 0.6]
+                  : [0.35, 1, 0.35]
+            }
+          />
+          <meshStandardMaterial
+            color={color || (item.type === 'goal' ? '#ffffff' : '#4b718e')}
+          />
+        </mesh>
+      )}
     </group>
   )
 }
 
-function Garden() {
-  const flowerColors = ['#f4a6c1', '#f8d45b', '#ffffff', '#b9a0ed']
-
-  return (
-    <>
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -0.04, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[30, 24]} />
-        <meshStandardMaterial color="#78ae69" roughness={1} />
-      </mesh>
-
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.025, 0]}>
-        <planeGeometry args={[8, 2.1]} />
-        <meshStandardMaterial color="#d5b78d" roughness={1} />
-      </mesh>
-
-      <Tree position={[-5, 0, -2]} scale={1.15} />
-      <Tree position={[-3.5, 0, -5]} scale={0.85} />
-      <Tree position={[4.7, 0, -3]} scale={1.1} />
-      <Tree position={[5.2, 0, 2]} scale={0.9} />
-      <Tree position={[-5.2, 0, 3]} scale={0.9} />
-
-      {Array.from({ length: 18 }).map((_, i) => (
-        <Flower
-          key={i}
-          position={[
-            (i % 6) * 1.7 - 4.5,
-            0,
-            Math.floor(i / 6) * 1.6 - 2.5,
-          ]}
-          color={flowerColors[i % flowerColors.length]}
-        />
-      ))}
-
-      <mesh position={[-5, 7, -5]}>
-        <sphereGeometry args={[0.65, 20, 20]} />
-        <meshBasicMaterial color="#ffdc75" />
-      </mesh>
-    </>
-  )
-}
-
-function Child({ animation }: { animation: AnimationRef }) {
-  const character = useRef<THREE.Group>(null)
+function CharacterModel({
+  character,
+  animation,
+}: {
+  character: Character
+  animation: AnimationRef
+}) {
+  const root = useRef<THREE.Group>(null)
   const head = useRef<THREE.Group>(null)
-  const leftLeg = useRef<THREE.Group>(null)
-  const rightLeg = useRef<THREE.Group>(null)
-  const leftArm = useRef<THREE.Group>(null)
-  const rightArm = useRef<THREE.Group>(null)
+  const arm = useRef<THREE.Group>(null)
+  const legs = useRef<THREE.Group>(null)
+
+  const isFish = character.id === 'fish'
+  const isPony = character.id === 'pony'
+  const isRobot = character.id === 'robot'
+
+  const baseColor = character.color || defaultColors[character.id] || '#2876c7'
 
   useFrame((state, delta) => {
+    if (!root.current) return
+
     const data = animation.current
-    const { elapsed, playing, plan } = data
     const time = state.clock.elapsedTime
+    const walking = isWalking(data, character)
+    const walkProgress = getActionProgress(data, character, 'walk')
+    const jump = getActionProgress(data, character, 'jump')
+    const wave = getActionProgress(data, character, 'wave')
+    const reach = getActionProgress(data, character, 'reach')
+    const turn = getActionProgress(data, character, 'turn')
+    const lower = getActionProgress(data, character, 'lower_head')
 
-    const customCharacter = getCharacter(data, 'child')
+    const walkDirection = character.position[0] < 0 ? 1 : -1
+    const walkDistance = walking ? walkProgress * 1.4 * walkDirection : 0
 
-    const walkProgress = customCharacter
-      ? getActionProgress(data, 'child', 'walk')
-      : playing
-        ? smoothStep(elapsed / 3.8)
-        : 0
+    root.current.position.x = THREE.MathUtils.damp(
+      root.current.position.x,
+      character.position[0] + walkDistance,
+      7,
+      delta
+    )
+    root.current.position.z = character.position[2]
+    root.current.position.y =
+      character.position[1] +
+      Math.abs(Math.sin(time * 7)) * (walking ? 0.055 : 0) +
+      Math.sin(jump * Math.PI) * 1.1
 
-    const turnProgress = customCharacter
-      ? getActionProgress(data, 'child', 'turn')
-      : playing
-        ? smoothStep((elapsed - 3.7) / 0.8)
-        : 0
-
-    const basePosition = getInitialPosition(
-      data,
-      'child',
-      [-2.5, 0, 0]
+    root.current.rotation.y = THREE.MathUtils.damp(
+      root.current.rotation.y,
+      turn * Math.PI,
+      5,
+      delta
     )
 
-    if (character.current) {
-      const targetX = customCharacter
-        ? basePosition[0] + getWalkOffset(data, 'child')
-        : THREE.MathUtils.lerp(-2.5, 0.72, walkProgress)
-
-      const targetZ = basePosition[2]
-
-      character.current.position.x = THREE.MathUtils.damp(
-        character.current.position.x,
-        targetX,
-        5,
-        delta
-      )
-
-      character.current.position.z = THREE.MathUtils.damp(
-        character.current.position.z,
-        targetZ,
-        5,
-        delta
-      )
-
-      const walking = customCharacter
-        ? playing && isActionActive(data, 'child', 'walk')
-        : playing && elapsed < 3.8
-
-      const bounce = walking
-        ? Math.abs(Math.sin(time * 7)) * 0.045
-        : 0
-
-      character.current.position.y = THREE.MathUtils.damp(
-        character.current.position.y,
-        basePosition[1] + bounce,
-        7,
-        delta
-      )
-
-      const targetRotation = customCharacter
-        ? turnProgress * (Math.PI / 2)
-        : THREE.MathUtils.lerp(0, Math.PI / 2, turnProgress)
-
-      character.current.rotation.y = THREE.MathUtils.damp(
-        character.current.rotation.y,
-        targetRotation,
-        5,
-        delta
-      )
-    }
-
-    const walking = customCharacter
-      ? playing && isActionActive(data, 'child', 'walk')
-      : playing && elapsed < 3.8
-
-    const legSwing = walking ? Math.sin(time * 7) * 0.48 : 0
-
-    if (leftLeg.current) leftLeg.current.rotation.x = legSwing
-    if (rightLeg.current) rightLeg.current.rotation.x = -legSwing
-
-    if (leftArm.current) {
-      leftArm.current.rotation.x = THREE.MathUtils.damp(
-        leftArm.current.rotation.x,
-        walking ? -legSwing * 0.65 : 0,
-        7,
-        delta
-      )
-    }
-
-    if (rightArm.current) {
-      const reach = customCharacter
-        ? getActionProgress(data, 'child', 'reach')
-        : playing
-          ? smoothStep((elapsed - 4.1) / 0.8)
-          : 0
-
-      rightArm.current.rotation.x = THREE.MathUtils.damp(
-        rightArm.current.rotation.x,
-        THREE.MathUtils.lerp(0, -1.15, reach),
-        5,
-        delta
-      )
-
-      rightArm.current.rotation.z = THREE.MathUtils.damp(
-        rightArm.current.rotation.z,
-        THREE.MathUtils.lerp(0, -0.12, reach),
-        5,
-        delta
-      )
-    }
-
     if (head.current) {
-      const interaction = customCharacter
-        ? getActionProgress(data, 'child', 'reach')
-        : playing
-          ? smoothStep((elapsed - 4.3) / 0.7)
-          : 0
-
       head.current.rotation.z = THREE.MathUtils.damp(
         head.current.rotation.z,
-        -0.08 * interaction,
-        4,
+        -lower * 0.35,
+        5,
         delta
       )
+    }
+
+    if (arm.current) {
+      arm.current.rotation.x = THREE.MathUtils.damp(
+        arm.current.rotation.x,
+        -Math.max(wave, reach) * 1.4,
+        6,
+        delta
+      )
+      arm.current.rotation.z = Math.sin(time * 9) * wave * 0.3
+    }
+
+    if (legs.current) {
+      legs.current.rotation.x = walking ? Math.sin(time * 7) * 0.45 : 0
     }
   })
 
   return (
-    <group
-      ref={character}
-      position={getInitialPosition(
-        animation.current,
-        'child',
-        [-2.5, 0, 0]
-      )}
-    >
-      <group ref={head} position={[0, 1.75, 0]}>
+    <group ref={root} position={character.position}>
+      <group ref={head} position={[0, 1.55, 0]}>
         <mesh castShadow>
-          <sphereGeometry args={[0.29, 24, 24]} />
-          <meshStandardMaterial color="#d99a70" roughness={0.8} />
+          <sphereGeometry args={[isPony ? 0.25 : 0.3, 20, 20]} />
+          <meshStandardMaterial color={isPony ? '#bd8051' : baseColor} />
         </mesh>
+        {!isPony && (
+          <>
+            <mesh position={[0, 0.02, 0.27]}>
+              <sphereGeometry args={[0.035, 10, 10]} />
+              <meshStandardMaterial color="#202020" />
+            </mesh>
+            <mesh position={[0.13, 0.02, 0.25]}>
+              <sphereGeometry args={[0.035, 10, 10]} />
+              <meshStandardMaterial color="#202020" />
+            </mesh>
+          </>
+        )}
+      </group>
 
-        <mesh position={[0, 0.21, -0.035]} scale={[1, 0.55, 0.9]}>
-          <sphereGeometry args={[0.29, 16, 16]} />
-          <meshStandardMaterial color="#38251e" />
+      <mesh position={[0, 0.95, 0]} castShadow>
+        {isFish ? (
+          <sphereGeometry args={[0.48, 20, 20]} />
+        ) : (
+          <capsuleGeometry args={[isPony ? 0.34 : 0.25, 0.55, 5, 12]} />
+        )}
+        <meshStandardMaterial color={baseColor} roughness={0.75} />
+      </mesh>
+
+      {isRobot && (
+        <mesh position={[0, 1.95, 0]}>
+          <boxGeometry args={[0.12, 0.22, 0.12]} />
+          <meshStandardMaterial color="#d2d9e0" metalness={0.6} />
         </mesh>
+      )}
 
-        {[-0.105, 0.105].map((x) => (
-          <mesh key={x} position={[x, 0.03, 0.255]}>
-            <sphereGeometry args={[0.027, 10, 10]} />
-            <meshStandardMaterial color="#202020" />
+      <group ref={arm} position={[0.27, 1.3, 0]}>
+        <mesh position={[0.04, -0.25, 0]} castShadow>
+          <capsuleGeometry args={[0.075, 0.38, 4, 8]} />
+          <meshStandardMaterial color={baseColor} />
+        </mesh>
+      </group>
+
+      <group ref={legs} position={[0, 0.55, 0]}>
+        {[-0.13, 0.13].map((x) => (
+          <mesh key={x} position={[x, -0.22, 0]} castShadow>
+            <capsuleGeometry args={[0.085, 0.35, 4, 8]} />
+            <meshStandardMaterial color={isPony ? '#49352b' : '#34465c'} />
           </mesh>
         ))}
       </group>
 
-      <mesh position={[0, 1.12, 0]} castShadow>
-        <capsuleGeometry args={[0.23, 0.48, 5, 12]} />
-        <meshStandardMaterial color="#2876c7" roughness={0.8} />
-      </mesh>
-
-      <mesh position={[0, 1.42, 0]}>
-        <sphereGeometry args={[0.11, 12, 12]} />
-        <meshStandardMaterial color="#f5f0e8" />
-      </mesh>
-
-      <group ref={leftArm} position={[-0.25, 1.35, 0]}>
-        <mesh position={[0, -0.23, 0]} rotation={[0, 0, -0.15]} castShadow>
-          <capsuleGeometry args={[0.075, 0.35, 4, 8]} />
-          <meshStandardMaterial color="#2876c7" />
+      {isFish && (
+        <mesh position={[-0.55, 0.95, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <coneGeometry args={[0.25, 0.45, 4]} />
+          <meshStandardMaterial color={baseColor} />
         </mesh>
-        <mesh position={[-0.03, -0.45, 0]}>
-          <sphereGeometry args={[0.075, 10, 10]} />
-          <meshStandardMaterial color="#d99a70" />
-        </mesh>
-      </group>
-
-      <group ref={rightArm} position={[0.25, 1.35, 0]}>
-        <mesh position={[0, -0.23, 0]} rotation={[0, 0, 0.15]} castShadow>
-          <capsuleGeometry args={[0.075, 0.35, 4, 8]} />
-          <meshStandardMaterial color="#2876c7" />
-        </mesh>
-        <mesh position={[0.03, -0.45, 0]}>
-          <sphereGeometry args={[0.075, 10, 10]} />
-          <meshStandardMaterial color="#d99a70" />
-        </mesh>
-      </group>
-
-      <group ref={leftLeg} position={[-0.12, 0.72, 0]}>
-        <mesh position={[0, -0.25, 0]} castShadow>
-          <capsuleGeometry args={[0.09, 0.34, 4, 8]} />
-          <meshStandardMaterial color="#34465c" />
-        </mesh>
-        <mesh position={[0, -0.48, 0.07]}>
-          <boxGeometry args={[0.16, 0.1, 0.28]} />
-          <meshStandardMaterial color="#30343b" />
-        </mesh>
-      </group>
-
-      <group ref={rightLeg} position={[0.12, 0.72, 0]}>
-        <mesh position={[0, -0.25, 0]} castShadow>
-          <capsuleGeometry args={[0.09, 0.34, 4, 8]} />
-          <meshStandardMaterial color="#34465c" />
-        </mesh>
-        <mesh position={[0, -0.48, 0.07]}>
-          <boxGeometry args={[0.16, 0.1, 0.28]} />
-          <meshStandardMaterial color="#30343b" />
-        </mesh>
-      </group>
-    </group>
-  )
-}
-
-function Pony({ animation }: { animation: AnimationRef }) {
-  const pony = useRef<THREE.Group>(null)
-  const tail = useRef<THREE.Group>(null)
-  const head = useRef<THREE.Group>(null)
-  const ears = useRef<THREE.Group>(null)
-
-  useFrame((state, delta) => {
-    const time = state.clock.elapsedTime
-    const data = animation.current
-    const { playing } = data
-
-    const customCharacter = getCharacter(data, 'pony')
-
-    const basePosition = getInitialPosition(
-      data,
-      'pony',
-      [1.65, 0, 0]
-    )
-
-    const greeting = customCharacter
-      ? getActionProgress(data, 'pony', 'lower_head')
-      : playing
-        ? smoothStep((data.elapsed - 4.2) / 1.1)
-        : 0
-
-    if (pony.current) {
-      const breathing = Math.sin(time * 2) * 0.018
-
-      pony.current.position.x = THREE.MathUtils.damp(
-        pony.current.position.x,
-        basePosition[0] + getWalkOffset(data, 'pony'),
-        5,
-        delta
-      )
-
-      pony.current.position.z = THREE.MathUtils.damp(
-        pony.current.position.z,
-        basePosition[2],
-        5,
-        delta
-      )
-
-      pony.current.position.y = THREE.MathUtils.damp(
-        pony.current.position.y,
-        basePosition[1] + breathing,
-        4,
-        delta
-      )
-    }
-
-    if (tail.current) {
-      tail.current.rotation.x = Math.sin(time * 3) * 0.25
-      tail.current.rotation.z = Math.sin(time * 2.2) * 0.12
-    }
-
-    if (head.current) {
-      const loweredHead = -0.34 * greeting
-      const idleMovement = Math.sin(time * 1.4) * 0.025
-
-      head.current.rotation.z = THREE.MathUtils.damp(
-        head.current.rotation.z,
-        loweredHead + idleMovement,
-        3,
-        delta
-      )
-    }
-
-    if (ears.current) {
-      ears.current.rotation.z = Math.sin(time * 3.2) * 0.08
-    }
-  })
-
-  const legs: [number, number, number][] = [
-    [-0.42, 0.43, 0.25],
-    [0.38, 0.43, 0.25],
-    [-0.42, 0.43, -0.25],
-    [0.38, 0.43, -0.25],
-  ]
-
-  return (
-    <group
-      ref={pony}
-      position={getInitialPosition(
-        animation.current,
-        'pony',
-        [1.65, 0, 0]
       )}
-    >
-      <mesh position={[0, 0.95, 0]} castShadow>
-        <capsuleGeometry args={[0.38, 0.72, 6, 14]} />
-        <meshStandardMaterial color="#b97949" roughness={0.9} />
-      </mesh>
-
-      <group ref={head} position={[0.45, 1.5, 0]}>
-        <mesh position={[0.03, -0.15, 0]} rotation={[0, 0, -0.38]} castShadow>
-          <capsuleGeometry args={[0.19, 0.62, 5, 12]} />
-          <meshStandardMaterial color="#bd8051" />
-        </mesh>
-
-        <mesh position={[0.27, 0.28, 0]} castShadow>
-          <sphereGeometry args={[0.27, 20, 20]} />
-          <meshStandardMaterial color="#c58a5b" />
-        </mesh>
-
-        <mesh position={[0.43, 0.15, 0.12]}>
-          <sphereGeometry args={[0.16, 16, 16]} />
-          <meshStandardMaterial color="#e6b58b" />
-        </mesh>
-
-        <mesh position={[0.39, 0.33, 0.24]}>
-          <sphereGeometry args={[0.035, 10, 10]} />
-          <meshStandardMaterial color="#21170f" />
-        </mesh>
-
-        <group ref={ears}>
-          {[-0.12, 0.12].map((z) => (
-            <mesh
-              key={z}
-              position={[0.18, 0.57, z]}
-              rotation={[0, 0, -0.2]}
-            >
-              <coneGeometry args={[0.09, 0.28, 10]} />
-              <meshStandardMaterial color="#9a5c3c" />
-            </mesh>
-          ))}
-        </group>
-
-        <mesh position={[0.12, 0.49, -0.02]} rotation={[0, 0, -0.45]}>
-          <capsuleGeometry args={[0.09, 0.42, 4, 8]} />
-          <meshStandardMaterial color="#493026" />
-        </mesh>
-      </group>
-
-      <group ref={tail} position={[-0.57, 1.13, 0]}>
-        <mesh rotation={[0, 0, 0.6]} position={[-0.15, -0.1, 0]}>
-          <capsuleGeometry args={[0.075, 0.35, 4, 8]} />
-          <meshStandardMaterial color="#493026" />
-        </mesh>
-      </group>
-
-      {legs.map((position, i) => (
-        <group key={i} position={position}>
-          <mesh position={[0, -0.15, 0]} castShadow>
-            <cylinderGeometry args={[0.075, 0.065, 0.48, 10]} />
-            <meshStandardMaterial color="#a66d43" />
-          </mesh>
-          <mesh position={[0, -0.4, 0.035]}>
-            <boxGeometry args={[0.15, 0.12, 0.2]} />
-            <meshStandardMaterial color="#49352b" />
-          </mesh>
-        </group>
-      ))}
     </group>
   )
 }
 
 function Scene({
-  playing,
   plan,
+  playing,
+  currentTime,
+  onTimeUpdate,
 }: {
-  playing: boolean
   plan: ScenePlan | null
+  playing: boolean
+  currentTime: number
+  onTimeUpdate: (time: number) => void
 }) {
   const animation = useRef<AnimationState>({
-    elapsed: 0,
-    playing: false,
-    wasPlaying: false,
+    elapsed: currentTime,
+    playing,
     plan,
   })
 
+  const lastReported = useRef(0)
+
   animation.current.plan = plan
+
+  useEffect(() => {
+    animation.current.elapsed = currentTime
+  }, [currentTime])
+
+  useEffect(() => {
+    animation.current.playing = playing
+  }, [playing])
 
   useFrame((_, delta) => {
     const state = animation.current
 
-    if (playing && !state.wasPlaying) {
-      state.elapsed = 0
+    if (playing && plan) {
+      state.elapsed = Math.min(
+        state.elapsed + delta,
+        plan.duration
+      )
+
+      if (state.elapsed - lastReported.current >= 0.1) {
+        lastReported.current = state.elapsed
+        onTimeUpdate(state.elapsed)
+      }
     }
 
-    if (playing) {
-      state.elapsed += delta
-    } else {
-      state.elapsed = 0
-    }
-
-    state.wasPlaying = playing
     state.playing = playing
   })
 
+  const environment = environmentStyles[plan?.environment || 'garden'] ||
+    environmentStyles.garden
+
   return (
     <>
-      <color attach="background" args={['#c7e7fa']} />
-      <fog attach="fog" args={['#c7e7fa', 12, 25]} />
+      <color attach="background" args={[environment.sky]} />
+      <fog attach="fog" args={[environment.fog, 14, 30]} />
 
-      <ambientLight intensity={1.1} />
+      <ambientLight intensity={plan?.environment === 'space' ? 0.45 : 1.1} />
 
       <directionalLight
         position={[-4, 8, 5]}
-        intensity={2}
+        intensity={plan?.environment === 'space' ? 0.8 : 2}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
       />
 
-      <Garden />
+      <Ground color={environment.ground} />
 
-      <Child animation={animation} />
-      <Pony animation={animation} />
+      {plan?.environment === 'garden' && (
+        <>
+          <Tree />
+          <group position={[-4, 0, -3]} scale={0.8}><Tree color="#4d9b5e" /></group>
+          <group position={[4, 0, -4]} scale={1.1}><Tree color="#347747" /></group>
+        </>
+      )}
+
+      {plan?.environment === 'space' &&
+        Array.from({ length: 35 }).map((_, i) => (
+          <mesh
+            key={i}
+            position={[
+              ((i * 17) % 23) - 11,
+              2 + ((i * 7) % 9),
+              -5 - ((i * 13) % 8),
+            ]}
+          >
+            <sphereGeometry args={[0.045, 8, 8]} />
+            <meshBasicMaterial color="#ffffff" />
+          </mesh>
+        ))}
+
+      {plan?.objects.map((item, index) => (
+        <SceneProp key={`${item.type}-${index}`} item={item} />
+      ))}
+
+      {plan?.characters.map((character) => (
+        <CharacterModel
+          key={character.id}
+          character={character}
+          animation={animation}
+        />
+      ))}
 
       <ContactShadows
         position={[0, -0.025, 0]}
         opacity={0.3}
-        scale={15}
+        scale={18}
         blur={2}
       />
 
       <OrbitControls
         makeDefault
         target={[0, 1, 0]}
-        minDistance={5}
-        maxDistance={13}
+        minDistance={4}
+        maxDistance={18}
         maxPolarAngle={Math.PI / 2.05}
       />
     </>
@@ -698,9 +543,13 @@ function Scene({
 export default function LessonCompanionScene({
   playing,
   plan = null,
+  currentTime = 0,
+  onTimeUpdate,
 }: {
   playing: boolean
   plan?: ScenePlan | null
+  currentTime?: number
+  onTimeUpdate: (time: number) => void
 }) {
   return (
     <div className="h-full w-full overflow-hidden rounded-2xl">
@@ -710,7 +559,12 @@ export default function LessonCompanionScene({
         camera={{ position: [0, 4.5, 9], fov: 42 }}
         gl={{ antialias: true, alpha: false }}
       >
-        <Scene playing={playing} plan={plan} />
+        <Scene
+          playing={playing}
+          plan={plan}
+          currentTime={currentTime}
+          onTimeUpdate={onTimeUpdate}
+        />
       </Canvas>
     </div>
   )
