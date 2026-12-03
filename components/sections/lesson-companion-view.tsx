@@ -2,11 +2,11 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BookOpen,
   Play,
-  Square,
+  Pause,
   RotateCcw,
   Maximize2,
   Minimize2,
@@ -15,32 +15,33 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  SkipBack,
 } from 'lucide-react'
 
 type ScenePlan = {
   title: string
-  environment: 'garden'
+  duration: number
+  environment: string
   characters: {
-    id: 'child' | 'pony'
+    id: string
     position: [number, number, number]
+    color?: string
     actions: {
-      type:
-        | 'walk'
-        | 'stop'
-        | 'turn'
-        | 'reach'
-        | 'lower_head'
-        | 'idle'
+      type: string
       start: number
       duration: number
-      target?: string
     }[]
+  }[]
+  objects: {
+    type: string
+    position: [number, number, number]
+    scale?: number
+    color?: string
   }[]
 }
 
 const LessonCompanionScene = dynamic(
-  () =>
-    import('@/app/(dashboard)/lesson-companion/lesson-companion-scene'),
+  () => import('@/app/(dashboard)/lesson-companion/lesson-companion-scene'),
   {
     ssr: false,
     loading: () => (
@@ -51,25 +52,62 @@ const LessonCompanionScene = dynamic(
   }
 )
 
+function formatTime(value: number) {
+  const seconds = Math.max(0, Math.floor(value))
+  const minutes = Math.floor(seconds / 60)
+  const remaining = seconds % 60
+
+  return `${minutes}:${String(remaining).padStart(2, '0')}`
+}
+
 export function LessonCompanionView() {
   const [summary, setSummary] = useState('')
   const [playing, setPlaying] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [sceneKey, setSceneKey] = useState(0)
-
   const [scenePlan, setScenePlan] = useState<ScenePlan | null>(null)
+  const [currentTime, setCurrentTime] = useState(0)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
   const [generated, setGenerated] = useState(false)
 
-  const startScene = () => setPlaying(true)
+  const duration = scenePlan?.duration ?? 0
 
-  const stopScene = () => setPlaying(false)
+  useEffect(() => {
+    if (duration > 0 && currentTime >= duration) {
+      setPlaying(false)
+    }
+  }, [currentTime, duration])
+
+  const startScene = () => {
+    if (!scenePlan) return
+
+    if (currentTime >= duration) {
+      setCurrentTime(0)
+    }
+
+    setPlaying(true)
+  }
+
+  const pauseScene = () => setPlaying(false)
 
   const restartScene = () => {
     setPlaying(false)
+    setCurrentTime(0)
     setSceneKey((value) => value + 1)
-    setPlaying(true)
+
+    requestAnimationFrame(() => setPlaying(true))
+  }
+
+  const handleTimeUpdate = (time: number) => {
+    setCurrentTime((previous) =>
+      Math.abs(previous - time) >= 0.1 ? time : previous
+    )
+  }
+
+  const seekScene = (value: number) => {
+    setCurrentTime(value)
+    if (value >= duration) setPlaying(false)
   }
 
   const generateScene = async () => {
@@ -83,12 +121,8 @@ export function LessonCompanionView() {
     try {
       const response = await fetch('/api/lesson-companion/generate', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          prompt: summary.trim(),
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: summary.trim() }),
       })
 
       const data = await response.json()
@@ -100,6 +134,7 @@ export function LessonCompanionView() {
       }
 
       setScenePlan(data.plan as ScenePlan)
+      setCurrentTime(0)
       setSceneKey((value) => value + 1)
       setGenerated(true)
     } catch (err) {
@@ -124,7 +159,6 @@ export function LessonCompanionView() {
           <h1 className="text-2xl font-bold text-slate-800">
             المعلم المساعد
           </h1>
-
           <p className="mt-1 text-sm text-slate-500">
             مشاهد تعليمية تفاعلية ثلاثية الأبعاد بالذكاء الاصطناعي
           </p>
@@ -141,13 +175,12 @@ export function LessonCompanionView() {
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
           <div>
             <h2 className="font-bold text-slate-800">
-              {scenePlan?.title || 'مشهد الحديقة'}
+              {scenePlan?.title || 'المشهد التعليمي'}
             </h2>
-
             <p className="text-xs text-slate-500">
               {scenePlan
-                ? 'مشهد تم إنشاؤه بناءً على وصف المعلم'
-                : 'طفل يقترب من مهر صغير ويتفاعل معه'}
+                ? `بيئة: ${scenePlan.environment} · ${scenePlan.characters.length} شخصية · ${scenePlan.objects.length} عنصر`
+                : 'اكتب فكرة الدرس لإنشاء مشهد ثلاثي الأبعاد'}
             </p>
           </div>
 
@@ -156,17 +189,8 @@ export function LessonCompanionView() {
             onClick={() => setExpanded((value) => !value)}
             className="flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
           >
-            {expanded ? (
-              <>
-                <Minimize2 size={17} />
-                تصغير
-              </>
-            ) : (
-              <>
-                <Maximize2 size={17} />
-                توسيع المشهد
-              </>
-            )}
+            {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            {expanded ? 'تصغير' : 'توسيع المشهد'}
           </button>
         </div>
 
@@ -181,6 +205,8 @@ export function LessonCompanionView() {
             key={sceneKey}
             playing={playing}
             plan={scenePlan}
+            currentTime={currentTime}
+            onTimeUpdate={handleTimeUpdate}
           />
 
           <div className="pointer-events-none absolute bottom-4 right-4 left-4 flex flex-wrap items-center justify-between gap-3">
@@ -190,56 +216,90 @@ export function LessonCompanionView() {
             </div>
 
             <div className="rounded-xl bg-slate-900/75 px-3 py-2 text-xs font-semibold text-white backdrop-blur">
-              {playing ? 'المشهد قيد التشغيل' : 'المشهد جاهز'}
+              {playing ? 'المشهد قيد التشغيل' : 'المشهد متوقف'}
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-slate-200 bg-white p-4">
-          <button
-            type="button"
-            onClick={startScene}
-            disabled={playing || generating}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Play size={18} />
-            تشغيل المشهد
-          </button>
+        <div className="space-y-4 border-t border-slate-200 bg-white p-4">
+          <div className="flex items-center gap-3">
+            <span className="w-12 text-center text-xs font-semibold tabular-nums text-slate-600">
+              {formatTime(currentTime)}
+            </span>
 
-          <button
-            type="button"
-            onClick={stopScene}
-            disabled={!playing}
-            className="flex items-center gap-2 rounded-xl border border-red-300 px-5 py-3 font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Square size={17} />
-            إيقاف
-          </button>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(duration, 1)}
+              step={0.1}
+              value={Math.min(currentTime, duration || 0)}
+              onChange={(event) => seekScene(Number(event.target.value))}
+              disabled={!scenePlan}
+              className="h-2 min-w-0 flex-1 cursor-pointer accent-blue-600 disabled:cursor-not-allowed"
+              aria-label="موضع المشهد"
+            />
 
-          <button
-            type="button"
-            onClick={restartScene}
-            disabled={generating}
-            className="flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-          >
-            <RotateCcw size={17} />
-            إعادة المشهد
-          </button>
+            <span className="w-12 text-center text-xs font-semibold tabular-nums text-slate-600">
+              {formatTime(duration)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={restartScene}
+              disabled={!scenePlan || generating}
+              className="flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+            >
+              <RotateCcw size={17} />
+              إعادة
+            </button>
+
+            {playing ? (
+              <button
+                type="button"
+                onClick={pauseScene}
+                className="flex items-center gap-2 rounded-xl bg-amber-500 px-6 py-3 font-semibold text-white transition hover:bg-amber-600"
+              >
+                <Pause size={18} />
+                إيقاف مؤقت
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startScene}
+                disabled={!scenePlan || generating}
+                className="flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Play size={18} />
+                تشغيل
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => seekScene(0)}
+              disabled={!scenePlan}
+              className="flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+            >
+              <SkipBack size={17} />
+              البداية
+            </button>
+          </div>
         </div>
       </section>
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
         <div className="mb-3 flex items-center gap-2">
           <Sparkles size={20} className="text-blue-600" />
-
           <h2 className="text-lg font-bold text-slate-800">
             إنشاء مشهد بالذكاء الاصطناعي
           </h2>
         </div>
 
         <p className="mb-4 text-sm leading-7 text-slate-500">
-          اكتب وصف المشهد الذي تريد إنشاءه. سيقوم Gemini بفهم طلبك
-          وتحويله إلى تسلسل حركات تنفذه الشخصيات ثلاثية الأبعاد.
+          اكتب فكرة الدرس أو الحدث الذي تريد عرضه. سيختار Gemini البيئة
+          والشخصيات والعناصر المناسبة، ثم ينشئ تسلسل الحركة.
         </p>
 
         <textarea
@@ -252,7 +312,7 @@ export function LessonCompanionView() {
           rows={5}
           maxLength={3000}
           disabled={generating}
-          placeholder="مثال: أريد طفلاً يمشي في الحديقة باتجاه مهر صغير، ثم يتوقف ويمد يده ليلعب معه، وبعدها يخفض المهر رأسه باتجاه الطفل..."
+          placeholder="مثال: أنشئ مشهداً في الفضاء يظهر فيه رائد فضاء يقترب من كوكب، ثم يستكشف سطحه ويجمع عينات من الصخور..."
           className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-base leading-8 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
         />
 
@@ -270,13 +330,13 @@ export function LessonCompanionView() {
         {generated && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
             <CheckCircle2 size={19} />
-            تم إنشاء المشهد بنجاح. اضغط تشغيل لمشاهدة النتيجة.
+            تم إنشاء المشهد. اضغط تشغيل لمشاهدته.
           </div>
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-400">
-            حالياً الشخصيات المتاحة: الطفل والمهر، والبيئة: الحديقة.
+            البيئات والشخصيات والعناصر يحددها Gemini وفق وصف الدرس، ضمن العناصر المدعومة في المحرك.
           </p>
 
           <button
@@ -293,7 +353,7 @@ export function LessonCompanionView() {
             ) : (
               <>
                 <Sparkles size={18} />
-                إنشاء المشهد بالذكاء الاصطناعي
+                إنشاء المشهد
               </>
             )}
           </button>
