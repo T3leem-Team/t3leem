@@ -45,7 +45,6 @@ export function LessonCompanionView() {
 
   return (
     <div dir="rtl" className="w-full space-y-6 p-4 md:p-6">
-      {/* عنوان الصفحة */}
       <div className="flex items-center gap-3">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
           <BookOpen size={25} />
@@ -57,12 +56,11 @@ export function LessonCompanionView() {
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            أنشئ مشاهد تعليمية تفاعلية ثلاثية الأبعاد
+            مشاهد تعليمية تفاعلية ثلاثية الأبعاد
           </p>
         </div>
       </div>
 
-      {/* مساحة المشهد */}
       <section
         className={`overflow-hidden border border-slate-200 bg-slate-100 shadow-sm ${
           expanded
@@ -70,7 +68,6 @@ export function LessonCompanionView() {
             : 'rounded-3xl'
         }`}
       >
-        {/* رأس المشهد */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
           <div>
             <h2 className="font-bold text-slate-800">
@@ -78,7 +75,7 @@ export function LessonCompanionView() {
             </h2>
 
             <p className="text-xs text-slate-500">
-              طفل يتجه نحو مهر صغير
+              طفل يقترب من مهر صغير ويتفاعل معه
             </p>
           </div>
 
@@ -101,7 +98,6 @@ export function LessonCompanionView() {
           </button>
         </div>
 
-        {/* عرض 3D */}
         <div
           className={`relative ${
             expanded
@@ -114,7 +110,6 @@ export function LessonCompanionView() {
             playing={playing}
           />
 
-          {/* تعليمات الكاميرا */}
           <div className="pointer-events-none absolute bottom-4 right-4 left-4 flex flex-wrap items-center justify-between gap-3">
             <div className="rounded-xl border border-white/60 bg-white/90 px-4 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur">
               <MousePointer2 size={14} className="ml-1 inline" />
@@ -127,7 +122,6 @@ export function LessonCompanionView() {
           </div>
         </div>
 
-        {/* أدوات التحكم */}
         <div className="flex flex-wrap items-center justify-center gap-3 border-t border-slate-200 bg-white p-4">
           <button
             type="button"
@@ -160,7 +154,6 @@ export function LessonCompanionView() {
         </div>
       </section>
 
-      {/* إعداد المشهد */}
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
         <div className="mb-3 flex items-center gap-2">
           <Sparkles size={20} className="text-blue-600" />
@@ -172,7 +165,7 @@ export function LessonCompanionView() {
 
         <p className="mb-4 text-sm leading-7 text-slate-500">
           اكتب وصف الدرس أو المشهد الذي تريد إنشاءه. سنربط هذه الخانة
-          بالذكاء الاصطناعي في المرحلة التالية.
+          بالذكاء الاصطناعي في المرحلة القادمة.
         </p>
 
         <textarea
