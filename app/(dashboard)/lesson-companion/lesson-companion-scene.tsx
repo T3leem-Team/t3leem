@@ -2,7 +2,9 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import type { MutableRefObject } from 'react'
+import type { ComponentType, MutableRefObject } from 'react'
+import * as EnvironmentLibrary from './environments'
+
 import { Canvas, useFrame } from '@react-three/fiber'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -63,6 +65,54 @@ const environmentStyles: Record<
   laboratory: { ground: '#b8c6d3', sky: '#e1edf5', fog: '#e1edf5' },
 }
 
+const environmentComponents: Record<string, ComponentType> = {
+  'kitchen': EnvironmentLibrary.KitchenEnvironment,
+  'living-room': EnvironmentLibrary.LivingRoomEnvironment,
+  'bedroom': EnvironmentLibrary.BedroomEnvironment,
+  'bathroom': EnvironmentLibrary.BathroomEnvironment,
+  'dining-room': EnvironmentLibrary.DiningRoomEnvironment,
+  'classroom': EnvironmentLibrary.ClassroomEnvironment,
+  'science-lab': EnvironmentLibrary.ScienceLabEnvironment,
+  'library': EnvironmentLibrary.LibraryEnvironment,
+  'computer-lab': EnvironmentLibrary.ComputerLabEnvironment,
+  'art-room': EnvironmentLibrary.ArtRoomEnvironment,
+  'planetarium': EnvironmentLibrary.PlanetariumEnvironment,
+  'forest': EnvironmentLibrary.ForestEnvironment,
+  'desert': EnvironmentLibrary.DesertEnvironment,
+  'beach': EnvironmentLibrary.BeachEnvironment,
+  'arctic': EnvironmentLibrary.ArcticEnvironment,
+  'underwater': EnvironmentLibrary.UnderwaterEnvironment,
+  'volcano': EnvironmentLibrary.VolcanoEnvironment,
+  'mountains': EnvironmentLibrary.MountainsEnvironment,
+  'farm': EnvironmentLibrary.FarmEnvironment,
+  'playground': EnvironmentLibrary.PlaygroundEnvironment,
+  'city': EnvironmentLibrary.CityEnvironment,
+  'airport': EnvironmentLibrary.AirportEnvironment,
+  'train-station': EnvironmentLibrary.TrainStationEnvironment,
+  'supermarket': EnvironmentLibrary.SupermarketEnvironment,
+  'restaurant': EnvironmentLibrary.RestaurantEnvironment,
+  'bakery': EnvironmentLibrary.BakeryEnvironment,
+  'hospital': EnvironmentLibrary.HospitalEnvironment,
+  'clinic': EnvironmentLibrary.ClinicEnvironment,
+  'police-station': EnvironmentLibrary.PoliceStationEnvironment,
+  'fire-station': EnvironmentLibrary.FireStationEnvironment,
+  'zoo': EnvironmentLibrary.ZooEnvironment,
+  'museum': EnvironmentLibrary.MuseumEnvironment,
+  'castle': EnvironmentLibrary.CastleEnvironment,
+  'theater': EnvironmentLibrary.TheaterEnvironment,
+  'space': EnvironmentLibrary.SpaceEnvironment,
+  'rocket-launch': EnvironmentLibrary.RocketLaunchEnvironment,
+  'restaurant-kitchen': EnvironmentLibrary.RestaurantKitchenEnvironment,
+  'workshop': EnvironmentLibrary.WorkshopEnvironment,
+  'fuel-station': EnvironmentLibrary.FuelStationEnvironment,
+  'museum-egypt': EnvironmentLibrary.MuseumEgyptEnvironment,
+  'greenhouse': EnvironmentLibrary.GreenhouseEnvironment,
+  'farmhouse': EnvironmentLibrary.FarmhouseEnvironment,
+  'sports-stadium': EnvironmentLibrary.SportsStadiumEnvironment,
+  'cafe': EnvironmentLibrary.CafeEnvironment,
+  laboratory: EnvironmentLibrary.ScienceLabEnvironment,
+}
+
 const defaultColors: Record<string, string> = {
   child: '#2876c7',
   pony: '#b97949',
@@ -87,6 +137,10 @@ function getActionProgress(
     0,
     ...character.actions
       .filter((action) => action.type === type)
+      .filter((action) =>
+        animation.elapsed >= action.start &&
+        animation.elapsed <= action.start + action.duration
+      )
       .map((action) =>
         smooth(
           (animation.elapsed - action.start) /
@@ -94,6 +148,18 @@ function getActionProgress(
         )
       )
   )
+}
+
+function getWalkProgress(animation: AnimationState, character: Character) {
+  return character.actions
+    .filter((action) => action.type === 'walk')
+    .reduce((total, action) => {
+      if (animation.elapsed >= action.start + action.duration) return total + 1
+      if (animation.elapsed < action.start) return total
+      return total + smooth(
+        (animation.elapsed - action.start) / Math.max(action.duration, 0.001)
+      )
+    }, 0)
 }
 
 function isWalking(animation: AnimationState, character: Character) {
@@ -306,7 +372,7 @@ function CharacterModel({
     const data = animation.current
     const time = state.clock.elapsedTime
     const walking = isWalking(data, character)
-    const walkProgress = getActionProgress(data, character, 'walk')
+    const walkProgress = getWalkProgress(data, character)
     const jump = getActionProgress(data, character, 'jump')
     const wave = getActionProgress(data, character, 'wave')
     const reach = getActionProgress(data, character, 'reach')
@@ -314,7 +380,7 @@ function CharacterModel({
     const lower = getActionProgress(data, character, 'lower_head')
 
     const walkDirection = character.position[0] < 0 ? 1 : -1
-    const walkDistance = walking ? walkProgress * 1.4 * walkDirection : 0
+    const walkDistance = walkProgress * 1.4 * walkDirection
 
     root.current.position.x = THREE.MathUtils.damp(
       root.current.position.x,
@@ -469,46 +535,38 @@ function Scene({
     state.playing = playing
   })
 
-  const environment = environmentStyles[plan?.environment || 'garden'] ||
-    environmentStyles.garden
+  const environment =
+    environmentStyles[plan?.environment || 'garden'] || environmentStyles.garden
+  const EnvironmentComponent = plan
+    ? environmentComponents[plan.environment]
+    : undefined
 
   return (
     <>
       <color attach="background" args={[environment.sky]} />
-      <fog attach="fog" args={[environment.fog, 14, 30]} />
+      <fog attach="fog" args={[environment.fog, 18, 42]} />
 
-      <ambientLight intensity={plan?.environment === 'space' ? 0.45 : 1.1} />
-
+      <ambientLight intensity={plan?.environment === 'space' ? 0.55 : 1.15} />
       <directionalLight
         position={[-4, 8, 5]}
-        intensity={plan?.environment === 'space' ? 0.8 : 2}
+        intensity={plan?.environment === 'space' ? 0.9 : 2}
         castShadow
       />
 
-      <Ground color={environment.ground} />
-
-      {plan?.environment === 'garden' && (
+      {EnvironmentComponent ? (
+        <EnvironmentComponent />
+      ) : (
         <>
-          <Tree />
-          <group position={[-4, 0, -3]} scale={0.8}><Tree color="#4d9b5e" /></group>
-          <group position={[4, 0, -4]} scale={1.1}><Tree color="#347747" /></group>
+          <Ground color={environment.ground} />
+          {(!plan || plan.environment === 'garden') && (
+            <>
+              <Tree />
+              <group position={[-4, 0, -3]} scale={0.8}><Tree color="#4d9b5e" /></group>
+              <group position={[4, 0, -4]} scale={1.1}><Tree color="#347747" /></group>
+            </>
+          )}
         </>
       )}
-
-      {plan?.environment === 'space' &&
-        Array.from({ length: 35 }).map((_, i) => (
-          <mesh
-            key={i}
-            position={[
-              ((i * 17) % 23) - 11,
-              2 + ((i * 7) % 9),
-              -5 - ((i * 13) % 8),
-            ]}
-          >
-            <sphereGeometry args={[0.045, 8, 8]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-        ))}
 
       {plan?.objects.map((item, index) => (
         <SceneProp key={`${item.type}-${index}`} item={item} />
