@@ -6,6 +6,19 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 
+type AnimationState = {
+  elapsed: number
+  playing: boolean
+  wasPlaying: boolean
+}
+
+type AnimationRef = React.MutableRefObject<AnimationState>
+
+function smoothStep(value: number) {
+  const t = THREE.MathUtils.clamp(value, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
 function Tree({
   position,
   scale = 1,
@@ -78,60 +91,166 @@ function Flower({
   )
 }
 
-function Child({ playing }: { playing: boolean }) {
+function Garden() {
+  const flowerColors = ['#f4a6c1', '#f8d45b', '#ffffff', '#b9a0ed']
+
+  return (
+    <>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, -0.04, 0]}
+        receiveShadow
+      >
+        <planeGeometry args={[30, 24]} />
+        <meshStandardMaterial color="#78ae69" roughness={1} />
+      </mesh>
+
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.025, 0]}>
+        <planeGeometry args={[8, 2.1]} />
+        <meshStandardMaterial color="#d5b78d" roughness={1} />
+      </mesh>
+
+      <Tree position={[-5, 0, -2]} scale={1.15} />
+      <Tree position={[-3.5, 0, -5]} scale={0.85} />
+      <Tree position={[4.7, 0, -3]} scale={1.1} />
+      <Tree position={[5.2, 0, 2]} scale={0.9} />
+      <Tree position={[-5.2, 0, 3]} scale={0.9} />
+
+      {Array.from({ length: 18 }).map((_, i) => (
+        <Flower
+          key={i}
+          position={[
+            (i % 6) * 1.7 - 4.5,
+            0,
+            Math.floor(i / 6) * 1.6 - 2.5,
+          ]}
+          color={flowerColors[i % flowerColors.length]}
+        />
+      ))}
+
+      <mesh position={[-5, 7, -5]}>
+        <sphereGeometry args={[0.65, 20, 20]} />
+        <meshBasicMaterial color="#ffdc75" />
+      </mesh>
+    </>
+  )
+}
+
+function Child({ animation }: { animation: AnimationRef }) {
   const character = useRef<THREE.Group>(null)
+  const head = useRef<THREE.Group>(null)
   const leftLeg = useRef<THREE.Group>(null)
   const rightLeg = useRef<THREE.Group>(null)
   const leftArm = useRef<THREE.Group>(null)
   const rightArm = useRef<THREE.Group>(null)
 
   useFrame((state, delta) => {
+    const { elapsed, playing } = animation.current
     const time = state.clock.elapsedTime
 
+    const walkProgress = playing ? smoothStep(elapsed / 3.8) : 0
+    const turnProgress = playing
+      ? smoothStep((elapsed - 3.7) / 0.8)
+      : 0
+
     if (character.current) {
-      const targetX = playing ? 0.35 : -2.5
+      const targetX = THREE.MathUtils.lerp(-2.5, 0.72, walkProgress)
 
       character.current.position.x = THREE.MathUtils.damp(
         character.current.position.x,
         targetX,
-        1.3,
+        5,
         delta
       )
 
-      character.current.position.y = playing
+      const walking = playing && elapsed < 3.8
+
+      character.current.position.y = walking
         ? Math.abs(Math.sin(time * 7)) * 0.045
-        : 0
+        : THREE.MathUtils.damp(
+            character.current.position.y,
+            0,
+            7,
+            delta
+          )
+
+      character.current.rotation.y = THREE.MathUtils.lerp(
+        0,
+        Math.PI / 2,
+        turnProgress
+      )
     }
 
-    const walking = playing ? Math.sin(time * 7) * 0.48 : 0
+    const walking = playing && elapsed < 3.8
+    const legSwing = walking ? Math.sin(time * 7) * 0.48 : 0
 
-    if (leftLeg.current) leftLeg.current.rotation.x = walking
-    if (rightLeg.current) rightLeg.current.rotation.x = -walking
-    if (leftArm.current) leftArm.current.rotation.x = -walking * 0.65
-    if (rightArm.current) rightArm.current.rotation.x = walking * 0.65
+    if (leftLeg.current) leftLeg.current.rotation.x = legSwing
+    if (rightLeg.current) rightLeg.current.rotation.x = -legSwing
+
+    if (leftArm.current) {
+      leftArm.current.rotation.x = THREE.MathUtils.damp(
+        leftArm.current.rotation.x,
+        walking ? -legSwing * 0.65 : 0,
+        7,
+        delta
+      )
+    }
+
+    if (rightArm.current) {
+      const reach = playing
+        ? smoothStep((elapsed - 4.1) / 0.8)
+        : 0
+
+      rightArm.current.rotation.x = THREE.MathUtils.damp(
+        rightArm.current.rotation.x,
+        THREE.MathUtils.lerp(0, -1.15, reach),
+        5,
+        delta
+      )
+
+      rightArm.current.rotation.z = THREE.MathUtils.damp(
+        rightArm.current.rotation.z,
+        THREE.MathUtils.lerp(0, -0.12, reach),
+        5,
+        delta
+      )
+    }
+
+    if (head.current) {
+      const interaction = playing
+        ? smoothStep((elapsed - 4.3) / 0.7)
+        : 0
+
+      head.current.rotation.z = THREE.MathUtils.damp(
+        head.current.rotation.z,
+        -0.08 * interaction,
+        4,
+        delta
+      )
+    }
   })
 
   return (
     <group ref={character} position={[-2.5, 0, 0]}>
       {/* الرأس */}
-      <mesh position={[0, 1.75, 0]} castShadow>
-        <sphereGeometry args={[0.29, 24, 24]} />
-        <meshStandardMaterial color="#d99a70" roughness={0.8} />
-      </mesh>
-
-      {/* الشعر */}
-      <mesh position={[0, 1.96, -0.035]} scale={[1, 0.55, 0.9]}>
-        <sphereGeometry args={[0.29, 16, 16]} />
-        <meshStandardMaterial color="#38251e" />
-      </mesh>
-
-      {/* العينان */}
-      {[-0.105, 0.105].map((x) => (
-        <mesh key={x} position={[x, 1.78, 0.255]}>
-          <sphereGeometry args={[0.027, 10, 10]} />
-          <meshStandardMaterial color="#202020" />
+      <group ref={head} position={[0, 1.75, 0]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.29, 24, 24]} />
+          <meshStandardMaterial color="#d99a70" roughness={0.8} />
         </mesh>
-      ))}
+
+        <mesh position={[0, 0.21, -0.035]} scale={[1, 0.55, 0.9]}>
+          <sphereGeometry args={[0.29, 16, 16]} />
+          <meshStandardMaterial color="#38251e" />
+        </mesh>
+
+        {[-0.105, 0.105].map((x) => (
+          <mesh key={x} position={[x, 0.03, 0.255]}>
+            <sphereGeometry args={[0.027, 10, 10]} />
+            <meshStandardMaterial color="#202020" />
+          </mesh>
+        ))}
+      </group>
 
       {/* الجسم */}
       <mesh position={[0, 1.12, 0]} castShadow>
@@ -139,7 +258,6 @@ function Child({ playing }: { playing: boolean }) {
         <meshStandardMaterial color="#2876c7" roughness={0.8} />
       </mesh>
 
-      {/* الياقة */}
       <mesh position={[0, 1.42, 0]}>
         <sphereGeometry args={[0.11, 12, 12]} />
         <meshStandardMaterial color="#f5f0e8" />
@@ -196,21 +314,50 @@ function Child({ playing }: { playing: boolean }) {
   )
 }
 
-function Pony({ playing }: { playing: boolean }) {
+function Pony({ animation }: { animation: AnimationRef }) {
   const pony = useRef<THREE.Group>(null)
   const tail = useRef<THREE.Group>(null)
+  const head = useRef<THREE.Group>(null)
+  const ears = useRef<THREE.Group>(null)
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const time = state.clock.elapsedTime
+    const { elapsed, playing } = animation.current
+
+    const greeting = playing
+      ? smoothStep((elapsed - 4.2) / 1.1)
+      : 0
 
     if (pony.current) {
-      pony.current.position.y = playing
-        ? 0.025 + Math.sin(time * 2) * 0.035
-        : Math.sin(time * 1.5) * 0.018
+      const breathing = Math.sin(time * 2) * 0.018
+
+      pony.current.position.y = THREE.MathUtils.damp(
+        pony.current.position.y,
+        breathing,
+        4,
+        delta
+      )
     }
 
     if (tail.current) {
       tail.current.rotation.x = Math.sin(time * 3) * 0.25
+      tail.current.rotation.z = Math.sin(time * 2.2) * 0.12
+    }
+
+    if (head.current) {
+      const loweredHead = -0.34 * greeting
+      const idleMovement = Math.sin(time * 1.4) * 0.025
+
+      head.current.rotation.z = THREE.MathUtils.damp(
+        head.current.rotation.z,
+        loweredHead + idleMovement,
+        3,
+        delta
+      )
+    }
+
+    if (ears.current) {
+      ears.current.rotation.z = Math.sin(time * 3.2) * 0.08
     }
   })
 
@@ -229,43 +376,48 @@ function Pony({ playing }: { playing: boolean }) {
         <meshStandardMaterial color="#b97949" roughness={0.9} />
       </mesh>
 
-      {/* الرقبة */}
-      <mesh position={[0.48, 1.35, 0]} rotation={[0, 0, -0.38]} castShadow>
-        <capsuleGeometry args={[0.19, 0.62, 5, 12]} />
-        <meshStandardMaterial color="#bd8051" />
-      </mesh>
-
-      {/* الرأس */}
-      <mesh position={[0.72, 1.78, 0]} castShadow>
-        <sphereGeometry args={[0.27, 20, 20]} />
-        <meshStandardMaterial color="#c58a5b" />
-      </mesh>
-
-      {/* الخطم */}
-      <mesh position={[0.88, 1.65, 0.12]}>
-        <sphereGeometry args={[0.16, 16, 16]} />
-        <meshStandardMaterial color="#e6b58b" />
-      </mesh>
-
-      {/* العين */}
-      <mesh position={[0.84, 1.83, 0.24]}>
-        <sphereGeometry args={[0.035, 10, 10]} />
-        <meshStandardMaterial color="#21170f" />
-      </mesh>
-
-      {/* الأذنان */}
-      {[-0.12, 0.12].map((z) => (
-        <mesh key={z} position={[0.64, 2.08, z]} rotation={[0, 0, -0.2]}>
-          <coneGeometry args={[0.09, 0.28, 10]} />
-          <meshStandardMaterial color="#9a5c3c" />
+      {/* الرقبة والرأس كمجموعة متحركة */}
+      <group ref={head} position={[0.45, 1.5, 0]}>
+        <mesh position={[0.03, -0.15, 0]} rotation={[0, 0, -0.38]} castShadow>
+          <capsuleGeometry args={[0.19, 0.62, 5, 12]} />
+          <meshStandardMaterial color="#bd8051" />
         </mesh>
-      ))}
 
-      {/* العرف */}
-      <mesh position={[0.55, 1.94, -0.02]} rotation={[0, 0, -0.45]}>
-        <capsuleGeometry args={[0.09, 0.42, 4, 8]} />
-        <meshStandardMaterial color="#493026" />
-      </mesh>
+        <mesh position={[0.27, 0.28, 0]} castShadow>
+          <sphereGeometry args={[0.27, 20, 20]} />
+          <meshStandardMaterial color="#c58a5b" />
+        </mesh>
+
+        <mesh position={[0.43, 0.15, 0.12]}>
+          <sphereGeometry args={[0.16, 16, 16]} />
+          <meshStandardMaterial color="#e6b58b" />
+        </mesh>
+
+        <mesh position={[0.39, 0.33, 0.24]}>
+          <sphereGeometry args={[0.035, 10, 10]} />
+          <meshStandardMaterial color="#21170f" />
+        </mesh>
+
+        {/* الأذنان */}
+        <group ref={ears}>
+          {[-0.12, 0.12].map((z) => (
+            <mesh
+              key={z}
+              position={[0.18, 0.57, z]}
+              rotation={[0, 0, -0.2]}
+            >
+              <coneGeometry args={[0.09, 0.28, 10]} />
+              <meshStandardMaterial color="#9a5c3c" />
+            </mesh>
+          ))}
+        </group>
+
+        {/* العرف */}
+        <mesh position={[0.12, 0.49, -0.02]} rotation={[0, 0, -0.45]}>
+          <capsuleGeometry args={[0.09, 0.42, 4, 8]} />
+          <meshStandardMaterial color="#493026" />
+        </mesh>
+      </group>
 
       {/* الذيل */}
       <group ref={tail} position={[-0.57, 1.13, 0]}>
@@ -292,56 +444,30 @@ function Pony({ playing }: { playing: boolean }) {
   )
 }
 
-function Garden() {
-  const flowerColors = ['#f4a6c1', '#f8d45b', '#ffffff', '#b9a0ed']
-
-  return (
-    <>
-      {/* الأرض */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -0.04, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[30, 24]} />
-        <meshStandardMaterial color="#78ae69" roughness={1} />
-      </mesh>
-
-      {/* الممر */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.025, 0]}>
-        <planeGeometry args={[8, 2.1]} />
-        <meshStandardMaterial color="#d5b78d" roughness={1} />
-      </mesh>
-
-      <Tree position={[-5, 0, -2]} scale={1.15} />
-      <Tree position={[-3.5, 0, -5]} scale={0.85} />
-      <Tree position={[4.7, 0, -3]} scale={1.1} />
-      <Tree position={[5.2, 0, 2]} scale={0.9} />
-      <Tree position={[-5.2, 0, 3]} scale={0.9} />
-
-      {Array.from({ length: 18 }).map((_, i) => {
-        const x = (i % 6) * 1.7 - 4.5
-        const z = Math.floor(i / 6) * 1.6 - 2.5
-
-        return (
-          <Flower
-            key={i}
-            position={[x, 0, z]}
-            color={flowerColors[i % flowerColors.length]}
-          />
-        )
-      })}
-
-      {/* الشمس */}
-      <mesh position={[-5, 7, -5]}>
-        <sphereGeometry args={[0.65, 20, 20]} />
-        <meshBasicMaterial color="#ffdc75" />
-      </mesh>
-    </>
-  )
-}
-
 function Scene({ playing }: { playing: boolean }) {
+  const animation = useRef<AnimationState>({
+    elapsed: 0,
+    playing: false,
+    wasPlaying: false,
+  })
+
+  useFrame((_, delta) => {
+    const state = animation.current
+
+    if (playing && !state.wasPlaying) {
+      state.elapsed = 0
+    }
+
+    if (playing) {
+      state.elapsed += delta
+    } else {
+      state.elapsed = 0
+    }
+
+    state.wasPlaying = playing
+    state.playing = playing
+  })
+
   return (
     <>
       <color attach="background" args={['#c7e7fa']} />
@@ -358,8 +484,8 @@ function Scene({ playing }: { playing: boolean }) {
       />
 
       <Garden />
-      <Child playing={playing} />
-      <Pony playing={playing} />
+      <Child animation={animation} />
+      <Pony animation={animation} />
 
       <ContactShadows
         position={[0, -0.025, 0]}
