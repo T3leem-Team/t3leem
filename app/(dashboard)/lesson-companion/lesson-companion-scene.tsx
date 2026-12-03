@@ -2,21 +2,131 @@
 'use client'
 
 import { useRef } from 'react'
+import type { MutableRefObject } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
+
+type SceneAction = {
+  type:
+    | 'walk'
+    | 'stop'
+    | 'turn'
+    | 'reach'
+    | 'lower_head'
+    | 'idle'
+  start: number
+  duration: number
+  target?: string
+}
+
+type SceneCharacter = {
+  id: 'child' | 'pony'
+  position: [number, number, number]
+  actions: SceneAction[]
+}
+
+type ScenePlan = {
+  title: string
+  environment: 'garden'
+  characters: SceneCharacter[]
+}
 
 type AnimationState = {
   elapsed: number
   playing: boolean
   wasPlaying: boolean
+  plan: ScenePlan | null
 }
 
-type AnimationRef = React.MutableRefObject<AnimationState>
+type AnimationRef = MutableRefObject<AnimationState>
 
 function smoothStep(value: number) {
   const t = THREE.MathUtils.clamp(value, 0, 1)
   return t * t * (3 - 2 * t)
+}
+
+function getCharacter(
+  animation: AnimationState,
+  id: 'child' | 'pony'
+) {
+  return animation.plan?.characters.find(
+    (character) => character.id === id
+  )
+}
+
+function getActionProgress(
+  animation: AnimationState,
+  id: 'child' | 'pony',
+  type: SceneAction['type']
+) {
+  const character = getCharacter(animation, id)
+
+  if (!character) return 0
+
+  let progress = 0
+
+  for (const action of character.actions) {
+    if (action.type !== type) continue
+
+    const duration = Math.max(action.duration, 0.001)
+
+    const current = smoothStep(
+      (animation.elapsed - action.start) / duration
+    )
+
+    progress = Math.max(progress, current)
+  }
+
+  return progress
+}
+
+function isActionActive(
+  animation: AnimationState,
+  id: 'child' | 'pony',
+  type: SceneAction['type']
+) {
+  const character = getCharacter(animation, id)
+
+  if (!character) return false
+
+  return character.actions.some(
+    (action) =>
+      action.type === type &&
+      animation.elapsed >= action.start &&
+      animation.elapsed < action.start + Math.max(action.duration, 0.1)
+  )
+}
+
+function getWalkOffset(
+  animation: AnimationState,
+  id: 'child' | 'pony'
+) {
+  const character = getCharacter(animation, id)
+
+  if (!character) return 0
+
+  const direction = id === 'child' ? 1.5 : -0.8
+
+  return character.actions
+    .filter((action) => action.type === 'walk')
+    .reduce((total, action) => {
+      const progress = smoothStep(
+        (animation.elapsed - action.start) /
+          Math.max(action.duration, 0.001)
+      )
+
+      return total + direction * progress
+    }, 0)
+}
+
+function getInitialPosition(
+  animation: AnimationState,
+  id: 'child' | 'pony',
+  fallback: [number, number, number]
+): [number, number, number] {
+  const character = getCharacter(animation, id)
+  return character?.position ?? fallback
 }
 
 function Tree({
@@ -145,16 +255,36 @@ function Child({ animation }: { animation: AnimationRef }) {
   const rightArm = useRef<THREE.Group>(null)
 
   useFrame((state, delta) => {
-    const { elapsed, playing } = animation.current
+    const data = animation.current
+    const { elapsed, playing, plan } = data
     const time = state.clock.elapsedTime
 
-    const walkProgress = playing ? smoothStep(elapsed / 3.8) : 0
-    const turnProgress = playing
-      ? smoothStep((elapsed - 3.7) / 0.8)
-      : 0
+    const customCharacter = getCharacter(data, 'child')
+
+    const walkProgress = customCharacter
+      ? getActionProgress(data, 'child', 'walk')
+      : playing
+        ? smoothStep(elapsed / 3.8)
+        : 0
+
+    const turnProgress = customCharacter
+      ? getActionProgress(data, 'child', 'turn')
+      : playing
+        ? smoothStep((elapsed - 3.7) / 0.8)
+        : 0
+
+    const basePosition = getInitialPosition(
+      data,
+      'child',
+      [-2.5, 0, 0]
+    )
 
     if (character.current) {
-      const targetX = THREE.MathUtils.lerp(-2.5, 0.72, walkProgress)
+      const targetX = customCharacter
+        ? basePosition[0] + getWalkOffset(data, 'child')
+        : THREE.MathUtils.lerp(-2.5, 0.72, walkProgress)
+
+      const targetZ = basePosition[2]
 
       character.current.position.x = THREE.MathUtils.damp(
         character.current.position.x,
@@ -163,25 +293,44 @@ function Child({ animation }: { animation: AnimationRef }) {
         delta
       )
 
-      const walking = playing && elapsed < 3.8
+      character.current.position.z = THREE.MathUtils.damp(
+        character.current.position.z,
+        targetZ,
+        5,
+        delta
+      )
 
-      character.current.position.y = walking
+      const walking = customCharacter
+        ? playing && isActionActive(data, 'child', 'walk')
+        : playing && elapsed < 3.8
+
+      const bounce = walking
         ? Math.abs(Math.sin(time * 7)) * 0.045
-        : THREE.MathUtils.damp(
-            character.current.position.y,
-            0,
-            7,
-            delta
-          )
+        : 0
 
-      character.current.rotation.y = THREE.MathUtils.lerp(
-        0,
-        Math.PI / 2,
-        turnProgress
+      character.current.position.y = THREE.MathUtils.damp(
+        character.current.position.y,
+        basePosition[1] + bounce,
+        7,
+        delta
+      )
+
+      const targetRotation = customCharacter
+        ? turnProgress * (Math.PI / 2)
+        : THREE.MathUtils.lerp(0, Math.PI / 2, turnProgress)
+
+      character.current.rotation.y = THREE.MathUtils.damp(
+        character.current.rotation.y,
+        targetRotation,
+        5,
+        delta
       )
     }
 
-    const walking = playing && elapsed < 3.8
+    const walking = customCharacter
+      ? playing && isActionActive(data, 'child', 'walk')
+      : playing && elapsed < 3.8
+
     const legSwing = walking ? Math.sin(time * 7) * 0.48 : 0
 
     if (leftLeg.current) leftLeg.current.rotation.x = legSwing
@@ -197,9 +346,11 @@ function Child({ animation }: { animation: AnimationRef }) {
     }
 
     if (rightArm.current) {
-      const reach = playing
-        ? smoothStep((elapsed - 4.1) / 0.8)
-        : 0
+      const reach = customCharacter
+        ? getActionProgress(data, 'child', 'reach')
+        : playing
+          ? smoothStep((elapsed - 4.1) / 0.8)
+          : 0
 
       rightArm.current.rotation.x = THREE.MathUtils.damp(
         rightArm.current.rotation.x,
@@ -217,9 +368,11 @@ function Child({ animation }: { animation: AnimationRef }) {
     }
 
     if (head.current) {
-      const interaction = playing
-        ? smoothStep((elapsed - 4.3) / 0.7)
-        : 0
+      const interaction = customCharacter
+        ? getActionProgress(data, 'child', 'reach')
+        : playing
+          ? smoothStep((elapsed - 4.3) / 0.7)
+          : 0
 
       head.current.rotation.z = THREE.MathUtils.damp(
         head.current.rotation.z,
@@ -231,8 +384,14 @@ function Child({ animation }: { animation: AnimationRef }) {
   })
 
   return (
-    <group ref={character} position={[-2.5, 0, 0]}>
-      {/* الرأس */}
+    <group
+      ref={character}
+      position={getInitialPosition(
+        animation.current,
+        'child',
+        [-2.5, 0, 0]
+      )}
+    >
       <group ref={head} position={[0, 1.75, 0]}>
         <mesh castShadow>
           <sphereGeometry args={[0.29, 24, 24]} />
@@ -252,7 +411,6 @@ function Child({ animation }: { animation: AnimationRef }) {
         ))}
       </group>
 
-      {/* الجسم */}
       <mesh position={[0, 1.12, 0]} castShadow>
         <capsuleGeometry args={[0.23, 0.48, 5, 12]} />
         <meshStandardMaterial color="#2876c7" roughness={0.8} />
@@ -263,7 +421,6 @@ function Child({ animation }: { animation: AnimationRef }) {
         <meshStandardMaterial color="#f5f0e8" />
       </mesh>
 
-      {/* الذراع اليسرى */}
       <group ref={leftArm} position={[-0.25, 1.35, 0]}>
         <mesh position={[0, -0.23, 0]} rotation={[0, 0, -0.15]} castShadow>
           <capsuleGeometry args={[0.075, 0.35, 4, 8]} />
@@ -275,7 +432,6 @@ function Child({ animation }: { animation: AnimationRef }) {
         </mesh>
       </group>
 
-      {/* الذراع اليمنى */}
       <group ref={rightArm} position={[0.25, 1.35, 0]}>
         <mesh position={[0, -0.23, 0]} rotation={[0, 0, 0.15]} castShadow>
           <capsuleGeometry args={[0.075, 0.35, 4, 8]} />
@@ -287,7 +443,6 @@ function Child({ animation }: { animation: AnimationRef }) {
         </mesh>
       </group>
 
-      {/* الساق اليسرى */}
       <group ref={leftLeg} position={[-0.12, 0.72, 0]}>
         <mesh position={[0, -0.25, 0]} castShadow>
           <capsuleGeometry args={[0.09, 0.34, 4, 8]} />
@@ -299,7 +454,6 @@ function Child({ animation }: { animation: AnimationRef }) {
         </mesh>
       </group>
 
-      {/* الساق اليمنى */}
       <group ref={rightLeg} position={[0.12, 0.72, 0]}>
         <mesh position={[0, -0.25, 0]} castShadow>
           <capsuleGeometry args={[0.09, 0.34, 4, 8]} />
@@ -322,18 +476,43 @@ function Pony({ animation }: { animation: AnimationRef }) {
 
   useFrame((state, delta) => {
     const time = state.clock.elapsedTime
-    const { elapsed, playing } = animation.current
+    const data = animation.current
+    const { playing } = data
 
-    const greeting = playing
-      ? smoothStep((elapsed - 4.2) / 1.1)
-      : 0
+    const customCharacter = getCharacter(data, 'pony')
+
+    const basePosition = getInitialPosition(
+      data,
+      'pony',
+      [1.65, 0, 0]
+    )
+
+    const greeting = customCharacter
+      ? getActionProgress(data, 'pony', 'lower_head')
+      : playing
+        ? smoothStep((data.elapsed - 4.2) / 1.1)
+        : 0
 
     if (pony.current) {
       const breathing = Math.sin(time * 2) * 0.018
 
+      pony.current.position.x = THREE.MathUtils.damp(
+        pony.current.position.x,
+        basePosition[0] + getWalkOffset(data, 'pony'),
+        5,
+        delta
+      )
+
+      pony.current.position.z = THREE.MathUtils.damp(
+        pony.current.position.z,
+        basePosition[2],
+        5,
+        delta
+      )
+
       pony.current.position.y = THREE.MathUtils.damp(
         pony.current.position.y,
-        breathing,
+        basePosition[1] + breathing,
         4,
         delta
       )
@@ -369,14 +548,19 @@ function Pony({ animation }: { animation: AnimationRef }) {
   ]
 
   return (
-    <group ref={pony} position={[1.65, 0, 0]}>
-      {/* الجسم */}
+    <group
+      ref={pony}
+      position={getInitialPosition(
+        animation.current,
+        'pony',
+        [1.65, 0, 0]
+      )}
+    >
       <mesh position={[0, 0.95, 0]} castShadow>
         <capsuleGeometry args={[0.38, 0.72, 6, 14]} />
         <meshStandardMaterial color="#b97949" roughness={0.9} />
       </mesh>
 
-      {/* الرقبة والرأس كمجموعة متحركة */}
       <group ref={head} position={[0.45, 1.5, 0]}>
         <mesh position={[0.03, -0.15, 0]} rotation={[0, 0, -0.38]} castShadow>
           <capsuleGeometry args={[0.19, 0.62, 5, 12]} />
@@ -398,7 +582,6 @@ function Pony({ animation }: { animation: AnimationRef }) {
           <meshStandardMaterial color="#21170f" />
         </mesh>
 
-        {/* الأذنان */}
         <group ref={ears}>
           {[-0.12, 0.12].map((z) => (
             <mesh
@@ -412,14 +595,12 @@ function Pony({ animation }: { animation: AnimationRef }) {
           ))}
         </group>
 
-        {/* العرف */}
         <mesh position={[0.12, 0.49, -0.02]} rotation={[0, 0, -0.45]}>
           <capsuleGeometry args={[0.09, 0.42, 4, 8]} />
           <meshStandardMaterial color="#493026" />
         </mesh>
       </group>
 
-      {/* الذيل */}
       <group ref={tail} position={[-0.57, 1.13, 0]}>
         <mesh rotation={[0, 0, 0.6]} position={[-0.15, -0.1, 0]}>
           <capsuleGeometry args={[0.075, 0.35, 4, 8]} />
@@ -427,7 +608,6 @@ function Pony({ animation }: { animation: AnimationRef }) {
         </mesh>
       </group>
 
-      {/* الأرجل */}
       {legs.map((position, i) => (
         <group key={i} position={position}>
           <mesh position={[0, -0.15, 0]} castShadow>
@@ -444,12 +624,21 @@ function Pony({ animation }: { animation: AnimationRef }) {
   )
 }
 
-function Scene({ playing }: { playing: boolean }) {
+function Scene({
+  playing,
+  plan,
+}: {
+  playing: boolean
+  plan: ScenePlan | null
+}) {
   const animation = useRef<AnimationState>({
     elapsed: 0,
     playing: false,
     wasPlaying: false,
+    plan,
   })
+
+  animation.current.plan = plan
 
   useFrame((_, delta) => {
     const state = animation.current
@@ -484,6 +673,7 @@ function Scene({ playing }: { playing: boolean }) {
       />
 
       <Garden />
+
       <Child animation={animation} />
       <Pony animation={animation} />
 
@@ -507,8 +697,10 @@ function Scene({ playing }: { playing: boolean }) {
 
 export default function LessonCompanionScene({
   playing,
+  plan = null,
 }: {
   playing: boolean
+  plan?: ScenePlan | null
 }) {
   return (
     <div className="h-full w-full overflow-hidden rounded-2xl">
@@ -518,7 +710,7 @@ export default function LessonCompanionScene({
         camera={{ position: [0, 4.5, 9], fov: 42 }}
         gl={{ antialias: true, alpha: false }}
       >
-        <Scene playing={playing} />
+        <Scene playing={playing} plan={plan} />
       </Canvas>
     </div>
   )
