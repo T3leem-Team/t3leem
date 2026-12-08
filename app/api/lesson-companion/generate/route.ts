@@ -63,127 +63,225 @@ type ScenePlan = {
   }[]
 }
 
-function isPosition(value: unknown): value is Position {
-  return (
-    Array.isArray(value) &&
-    value.length === 3 &&
-    value.every(
-      (item) =>
-        typeof item === 'number' &&
-        Number.isFinite(item) &&
-        Math.abs(item) <= 8
-    )
-  )
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function validateScenePlan(data: unknown): data is ScenePlan {
-  if (!data || typeof data !== 'object') return false
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
 
-  const plan = data as Record<string, unknown>
-
-  if (
-    typeof plan.title !== 'string' ||
-    !plan.title.trim() ||
-    plan.title.length > 100 ||
-    plan.environment !== 'classroom' ||
-    typeof plan.duration !== 'number' ||
-    !Number.isFinite(plan.duration) ||
-    plan.duration < 10 ||
-    plan.duration > 60 ||
-    !Array.isArray(plan.characters) ||
-    plan.characters.length < 1 ||
-    plan.characters.length > 2 ||
-    !Array.isArray(plan.objects) ||
-    plan.objects.length > 20
-  ) {
-    return false
+function normalizePosition(
+  value: unknown,
+  fallback: Position
+): Position {
+  if (!Array.isArray(value) || value.length !== 3) {
+    return fallback
   }
 
-  const ids = new Set<string>()
+  const result = value.map((item) =>
+    typeof item === 'number' && Number.isFinite(item)
+      ? clamp(item, -8, 8)
+      : null
+  )
 
-  for (const character of plan.characters) {
-    if (!character || typeof character !== 'object') return false
+  if (result.some((item) => item === null)) {
+    return fallback
+  }
 
-    const item = character as Record<string, unknown>
+  return result as Position
+}
+
+function normalizeScenePlan(data: unknown): ScenePlan | null {
+  if (!isRecord(data)) return null
+
+  const rawDuration =
+    typeof data.duration === 'number' && Number.isFinite(data.duration)
+      ? data.duration
+      : 30
+
+  const duration = clamp(rawDuration, 10, 60)
+
+  const rawCharacters = Array.isArray(data.characters)
+    ? data.characters
+    : []
+
+  const characters: ScenePlan['characters'] = []
+  const usedIds = new Set<string>()
+
+  for (const rawCharacter of rawCharacters) {
+    if (!isRecord(rawCharacter)) continue
+
+    const id = rawCharacter.id
 
     if (
-      !characterIds.includes(
-        item.id as (typeof characterIds)[number]
-      ) ||
-      ids.has(item.id as string) ||
-      !isPosition(item.position) ||
-      !Array.isArray(item.actions) ||
-      item.actions.length > 20
+      typeof id !== 'string' ||
+      !characterIds.includes(id as (typeof characterIds)[number]) ||
+      usedIds.has(id)
     ) {
-      return false
+      continue
     }
 
-    ids.add(item.id as string)
+    usedIds.add(id)
 
-    for (const action of item.actions) {
-      if (!action || typeof action !== 'object') return false
+    const fallbackPosition: Position =
+      id === 'teacher' ? [0, 0, -1.5] : [0, 0, 1.5]
 
-      const step = action as Record<string, unknown>
+    const position = normalizePosition(
+      rawCharacter.position,
+      fallbackPosition
+    )
+
+    const rawActions = Array.isArray(rawCharacter.actions)
+      ? rawCharacter.actions
+      : []
+
+    const actions: ScenePlan['characters'][number]['actions'] = []
+
+    for (const rawAction of rawActions) {
+      if (!isRecord(rawAction)) continue
 
       if (
+        typeof rawAction.type !== 'string' ||
         !actionTypes.includes(
-          step.type as (typeof actionTypes)[number]
-        ) ||
-        typeof step.start !== 'number' ||
-        !Number.isFinite(step.start) ||
-        step.start < 0 ||
-        step.start > plan.duration ||
-        typeof step.duration !== 'number' ||
-        !Number.isFinite(step.duration) ||
-        step.duration <= 0 ||
-        step.duration > 30 ||
-        step.start + step.duration > plan.duration + 0.1
+          rawAction.type as (typeof actionTypes)[number]
+        )
       ) {
-        return false
+        continue
       }
 
-      if (
-        step.targetPosition !== undefined &&
-        !isPosition(step.targetPosition)
-      ) {
-        return false
+      const startValue =
+        typeof rawAction.start === 'number' &&
+        Number.isFinite(rawAction.start)
+          ? rawAction.start
+          : 0
+
+      const start = clamp(startValue, 0, duration)
+
+      const durationValue =
+        typeof rawAction.duration === 'number' &&
+        Number.isFinite(rawAction.duration)
+          ? rawAction.duration
+          : 2
+
+      const actionDuration = clamp(
+        durationValue,
+        0.2,
+        Math.min(30, duration - start || 0.2)
+      )
+
+      const action: ScenePlan['characters'][number]['actions'][number] = {
+        type: rawAction.type as (typeof actionTypes)[number],
+        start,
+        duration: actionDuration,
       }
 
-      if (
-        step.direction !== undefined &&
-        (typeof step.direction !== 'number' ||
-          !Number.isFinite(step.direction) ||
-          Math.abs(step.direction) > Math.PI * 2)
-      ) {
-        return false
+      if (rawAction.type === 'walk' || rawAction.type === 'reach') {
+        action.targetPosition = normalizePosition(
+          rawAction.targetPosition,
+          position
+        )
       }
+
+      if (rawAction.type === 'turn') {
+        const direction =
+          typeof rawAction.direction === 'number' &&
+          Number.isFinite(rawAction.direction)
+            ? rawAction.direction
+            : 0
+
+        action.direction = clamp(
+          direction,
+          -Math.PI * 2,
+          Math.PI * 2
+        )
+      }
+
+      actions.push(action)
+
+      if (actions.length >= 20) break
     }
+
+    actions.sort((a, b) => a.start - b.start)
+
+    characters.push({
+      id: id as (typeof characterIds)[number],
+      position,
+      actions,
+    })
+
+    if (characters.length >= 2) break
   }
 
-  for (const object of plan.objects) {
-    if (!object || typeof object !== 'object') return false
+  // لا نسمح بإنشاء مشهد بدون المعلم
+  if (!usedIds.has('teacher')) {
+    characters.unshift({
+      id: 'teacher',
+      position: [0, 0, -1.5],
+      actions: [
+        {
+          type: 'idle',
+          start: 0,
+          duration,
+        },
+      ],
+    })
+  }
 
-    const item = object as Record<string, unknown>
+  const rawObjects = Array.isArray(data.objects)
+    ? data.objects
+    : []
+
+  const objects: ScenePlan['objects'] = []
+
+  for (const rawObject of rawObjects) {
+    if (!isRecord(rawObject)) continue
 
     if (
+      typeof rawObject.type !== 'string' ||
       !objectTypes.includes(
-        item.type as (typeof objectTypes)[number]
-      ) ||
-      !isPosition(item.position) ||
-      (item.scale !== undefined &&
-        (typeof item.scale !== 'number' ||
-          !Number.isFinite(item.scale) ||
-          item.scale < 0.2 ||
-          item.scale > 3)) ||
-      (item.color !== undefined &&
-        (typeof item.color !== 'string' ||
-          !/^#[0-9a-fA-F]{6}$/.test(item.color)))
+        rawObject.type as (typeof objectTypes)[number]
+      )
     ) {
-      return false
+      continue
     }
+
+    const item: ScenePlan['objects'][number] = {
+      type: rawObject.type as (typeof objectTypes)[number],
+      position: normalizePosition(rawObject.position, [0, 0.5, -1]),
+    }
+
+    if (
+      typeof rawObject.scale === 'number' &&
+      Number.isFinite(rawObject.scale)
+    ) {
+      item.scale = clamp(rawObject.scale, 0.2, 3)
+    }
+
+    if (
+      typeof rawObject.color === 'string' &&
+      /^#[0-9a-fA-F]{6}$/.test(rawObject.color)
+    ) {
+      item.color = rawObject.color
+    }
+
+    objects.push(item)
+
+    if (objects.length >= 20) break
   }
 
-  return ids.has('teacher') || ids.has('student')
+  const title =
+    typeof data.title === 'string' && data.title.trim()
+      ? data.title.trim().slice(0, 100)
+      : 'مشهد تعليمي'
+
+  return {
+    title,
+    duration,
+    environment: 'classroom',
+    characters,
+    objects,
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -198,6 +296,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
+
     const prompt =
       typeof body.prompt === 'string' ? body.prompt.trim() : ''
 
@@ -221,57 +320,58 @@ export async function POST(request: NextRequest) {
       model: MODEL,
       contents: `
 أنت مخرج مشاهد تعليمية ثلاثية الأبعاد.
-مهمتك تحويل شرح المعلم إلى خطة حركة قابلة للتنفيذ داخل فصل دراسي واحد.
 
-شرح المعلم:
-"${prompt}"
+حوّل شرح المعلم التالي إلى خطة مشهد قابلة للتنفيذ داخل فصل دراسي.
 
-الأصول الموجودة فعلياً:
-- teacher: نموذج المعلم teacher_joe.glb.
-- student: نموذج الطالب stylized_anime_japanese_high_school_boy_10.glb.
-- البيئة الوحيدة: classroom.glb.
+<teacher_explanation>
+${prompt}
+</teacher_explanation>
 
-ممنوع اختراع شخصيات أخرى أو اختيار بيئات أخرى.
-لا تستخدم أسماء شخصيات مثل robot أو astronaut أو pony.
-لا تفترض وجود نماذج GLB أخرى.
+الأصول المتاحة فقط:
 
-المطلوب:
-- حلّل شرح المعلم إلى أحداث متتابعة.
-- اجعل المعلم هو الشخصية الأساسية التي تشرح.
-- استخدم الطالب للتفاعل والمتابعة عند الحاجة.
-- اختر مواقع مناسبة للشخصيتين داخل الفصل.
-- أضف عناصر تعليمية بسيطة مرتبطة بالشرح.
-- اجعل الحركات متتابعة ومنطقية.
-- لا تضع كل الحركات في بداية المشهد.
-- لا تجعل الشخصيتين تمشيان في الوقت نفسه دون سبب.
-- استخدم targetPosition لتحديد وجهة المشي.
-- استخدم direction لتحديد زاوية الالتفات بوحدة radians.
-- اجعل مدة كل حركة مناسبة للحدث.
-- اترك فترات idle بين الأحداث عند الحاجة.
-- مدة المشهد من 10 إلى 60 ثانية.
-- المواقع ضمن المجال من -8 إلى 8.
-- لا تضع العناصر في أماكن بعيدة عن الشخصيات.
-- لا تكرر العناصر بلا داعٍ.
-- اجعل العنوان باللغة العربية.
-- أعد JSON فقط.
+الشخصيات:
+- teacher: المعلم teacher_joe.glb
+- student: الطالب stylized_anime_japanese_high_school_boy_10.glb
 
-الحركات المتاحة:
+البيئة:
+- classroom: الفصل classroom.glb
+
+ممنوع إنشاء شخصيات أو بيئات أخرى.
+
+الشخصيات المسموحة في JSON:
+teacher, student
+
+الحركات المسموحة فقط:
 walk, turn, jump, wave, reach, lower_head, idle
 
-معنى الحركات:
-- walk: انتقال الشخصية من موقعها الحالي إلى targetPosition.
-- turn: الالتفات إلى direction.
-- jump: قفزة بسيطة في مكان الشخصية.
-- wave: حركة ترحيب تقريبية بالجسم، وليست حركة ذراع مفصلية.
-- reach: انحناء بسيط باتجاه العنصر أو الهدف.
-- lower_head: خفض الرأس بشكل تقريبي عبر ميل الجسم.
-- idle: وقوف أو حركة انتظار خفيفة.
+العناصر المسموحة فقط:
+book, ball, planet, star, microscope, rock, plant,
+table, chair, cloud, rocket, atom, molecule, number,
+shape, board
 
-العناصر المتاحة:
-book, ball, planet, star, microscope, rock, plant, table,
-chair, cloud, rocket, atom, molecule, number, shape, board
+قواعد إنشاء المشهد:
 
-هيكل JSON المطلوب:
+1. اجعل المعلم الشخصية الأساسية في الشرح.
+2. استخدم الطالب عند وجود تفاعل مناسب في الشرح.
+3. اربط كل حركة بمحتوى شرح المعلم، ولا تضف أحداثاً لا علاقة لها بالدرس.
+4. اجعل الحركات متتابعة زمنياً ومنطقية.
+5. walk يجب أن يحتوي targetPosition.
+6. reach يمكن أن يحتوي targetPosition.
+7. turn يجب أن يحتوي direction بوحدة radians.
+8. لا تستخدم أي حركة غير موجودة في القائمة.
+9. لا تستخدم أي شخصية غير teacher وstudent.
+10. لا تستخدم أي بيئة غير classroom.
+11. مواقع الشخصيات والعناصر ضمن المجال من -8 إلى 8.
+12. مدة المشهد بين 10 و60 ثانية.
+13. اجعل لكل شخصية actions مصفوفة حتى لو كانت فارغة.
+14. لا تكرر العناصر دون حاجة.
+15. لا تضع الشخصيات أو العناصر في مواقع بعيدة عن الفصل.
+16. استخدم أوقاتاً متدرجة ومناسبة للشرح، ولا تضع جميع الحركات عند الثانية صفر.
+17. اجعل العنوان باللغة العربية.
+18. أعد JSON فقط دون Markdown أو تعليقات.
+
+شكل JSON المطلوب:
+
 {
   "title": "عنوان الدرس",
   "duration": 30,
@@ -292,12 +392,6 @@ chair, cloud, rocket, atom, molecule, number, shape, board
           "start": 3,
           "duration": 4,
           "targetPosition": [1, 0, -1]
-        },
-        {
-          "type": "reach",
-          "start": 8,
-          "duration": 2,
-          "targetPosition": [2, 0, -1]
         }
       ]
     },
@@ -322,12 +416,10 @@ chair, cloud, rocket, atom, molecule, number, shape, board
     }
   ]
 }
-
-لا تستخدم تعليقات أو Markdown. أعد JSON صالحاً فقط.
       `,
       config: {
         responseMimeType: 'application/json',
-        temperature: 0.4,
+        temperature: 0.2,
         maxOutputTokens: 4000,
       },
     })
@@ -336,14 +428,26 @@ chair, cloud, rocket, atom, molecule, number, shape, board
       throw new Error('لم يرجع Gemini خطة للمشهد')
     }
 
-    const plan: unknown = JSON.parse(response.text)
+    let parsed: unknown
 
-    if (!validateScenePlan(plan)) {
+    try {
+      parsed = JSON.parse(response.text)
+    } catch {
+      console.error('Invalid Gemini JSON:', response.text)
+
       return NextResponse.json(
-        {
-          error:
-            'Gemini أعاد خطة غير متوافقة مع الشخصيات والحركات المتاحة.',
-        },
+        { error: 'Gemini أعاد بيانات غير صالحة. حاول مرة أخرى.' },
+        { status: 502 }
+      )
+    }
+
+    const plan = normalizeScenePlan(parsed)
+
+    if (!plan) {
+      console.error('Could not normalize Gemini scene plan:', parsed)
+
+      return NextResponse.json(
+        { error: 'تعذر تجهيز خطة المشهد التي أعادها Gemini.' },
         { status: 502 }
       )
     }
