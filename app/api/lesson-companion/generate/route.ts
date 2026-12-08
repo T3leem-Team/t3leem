@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
 
-const MODEL = 'gemini-3.5-flash-lite'
+const MODEL = 'gemini-3.1-flash-lite'
 const MAX_PROMPT_LENGTH = 3000
 
 const characterIds = ['teacher', 'student'] as const
