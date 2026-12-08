@@ -1,12 +1,17 @@
 
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import type { ComponentType, MutableRefObject } from 'react'
 import * as EnvironmentLibrary from './environments'
 
 import { Canvas, useFrame } from '@react-three/fiber'
-import { ContactShadows, OrbitControls } from '@react-three/drei'
+import {
+  Clone,
+  ContactShadows,
+  OrbitControls,
+  useGLTF,
+} from '@react-three/drei'
 import * as THREE from 'three'
 
 type ActionType =
@@ -121,6 +126,31 @@ const defaultColors: Record<string, string> = {
   scientist: '#f2f5f7',
   player: '#e34c4c',
   fish: '#f49a35',
+}
+
+/**
+ * GLB classroom setup.
+ *
+ * These values are initial positioning values.
+ * The exact scale and rotation may need adjustment after viewing
+ * the actual GLB models in the browser.
+ */
+const CLASSROOM_MODEL = {
+  scale: 1,
+  position: [0, 0, 0] as [number, number, number],
+  rotation: [0, 0, 0] as [number, number, number],
+}
+
+const TEACHER_MODEL = {
+  scale: 1,
+  position: [0, 0, -1.5] as [number, number, number],
+  rotation: [0, Math.PI, 0] as [number, number, number],
+}
+
+const STUDENT_MODEL = {
+  scale: 1,
+  position: [0, 0, 1.5] as [number, number, number],
+  rotation: [0, 0, 0] as [number, number, number],
 }
 
 function smooth(value: number) {
@@ -354,6 +384,43 @@ function SceneProp({ item }: { item: SceneObject }) {
           />
         </mesh>
       )}
+    </group>
+  )
+}
+
+/**
+ * Loads the three local GLB assets.
+ * This component is rendered inside Suspense below.
+ */
+function ClassroomGLB() {
+  const classroom = useGLTF('/classroom.glb')
+  const teacher = useGLTF('/teacher_joe.glb')
+  const student = useGLTF(
+    '/stylized_anime_japanese_high_school_boy_10.glb'
+  )
+
+  return (
+    <group>
+      <Clone
+        object={classroom.scene}
+        position={CLASSROOM_MODEL.position}
+        rotation={CLASSROOM_MODEL.rotation}
+        scale={CLASSROOM_MODEL.scale}
+      />
+
+      <Clone
+        object={teacher.scene}
+        position={TEACHER_MODEL.position}
+        rotation={TEACHER_MODEL.rotation}
+        scale={TEACHER_MODEL.scale}
+      />
+
+      <Clone
+        object={student.scene}
+        position={STUDENT_MODEL.position}
+        rotation={STUDENT_MODEL.rotation}
+        scale={STUDENT_MODEL.scale}
+      />
     </group>
   )
 }
@@ -864,27 +931,31 @@ function Scene({
     state.playing = playing
   })
 
+  // When no plan exists, show the classroom by default.
+  const environmentName = plan?.environment || 'classroom'
+
   const environment =
-    environmentStyles[plan?.environment || 'garden'] || environmentStyles.garden
+    environmentStyles[environmentName] || environmentStyles.garden
 
   const EnvironmentComponent = plan
     ? environmentComponents[plan.environment]
     : undefined
+
+  const useGLBClassroom =
+    !plan || plan.environment === 'classroom'
 
   return (
     <>
       <color attach="background" args={[environment.sky]} />
       <fog attach="fog" args={[environment.fog, 18, 42]} />
 
-      <hemisphereLight
-        args={['#ffffff', '#7d8994', 1.1]}
-      />
+      <hemisphereLight args={['#ffffff', '#7d8994', 1.1]} />
 
-      <ambientLight intensity={plan?.environment === 'space' ? 0.55 : 0.7} />
+      <ambientLight intensity={environmentName === 'space' ? 0.55 : 0.7} />
 
       <directionalLight
         position={[-4, 9, 6]}
-        intensity={plan?.environment === 'space' ? 1.2 : 2.4}
+        intensity={environmentName === 'space' ? 1.2 : 2.4}
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -901,12 +972,16 @@ function Scene({
         color="#c5ddff"
       />
 
-      {EnvironmentComponent ? (
+      {useGLBClassroom ? (
+        <Suspense fallback={null}>
+          <ClassroomGLB />
+        </Suspense>
+      ) : EnvironmentComponent ? (
         <EnvironmentComponent />
       ) : (
         <>
           <Ground color={environment.ground} />
-          {(!plan || plan.environment === 'garden') && (
+          {environmentName === 'garden' && (
             <>
               <Tree />
               <group position={[-4, 0, -3]} scale={0.8}>
@@ -924,13 +999,14 @@ function Scene({
         <SceneProp key={`${item.type}-${index}`} item={item} />
       ))}
 
-      {plan?.characters.map((character, index) => (
-        <CharacterModel
-          key={`${character.id}-${index}`}
-          character={character}
-          animation={animation}
-        />
-      ))}
+      {!useGLBClassroom &&
+        plan?.characters.map((character, index) => (
+          <CharacterModel
+            key={`${character.id}-${index}`}
+            character={character}
+            animation={animation}
+          />
+        ))}
 
       <ContactShadows
         position={[0, -0.025, 0]}
@@ -943,9 +1019,11 @@ function Scene({
       <OrbitControls
         makeDefault
         target={[0, 1, 0]}
-        minDistance={4}
-        maxDistance={18}
+        minDistance={2}
+        maxDistance={22}
         maxPolarAngle={Math.PI / 2.05}
+        enableDamping
+        dampingFactor={0.08}
       />
     </>
   )
@@ -984,3 +1062,8 @@ export default function LessonCompanionScene({
     </div>
   )
 }
+
+// Preload the GLB assets to make the first classroom load smoother.
+useGLTF.preload('/classroom.glb')
+useGLTF.preload('/teacher_joe.glb')
+useGLTF.preload('/stylized_anime_japanese_high_school_boy_10.glb')
