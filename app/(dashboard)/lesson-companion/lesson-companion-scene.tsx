@@ -60,18 +60,14 @@ const CLASSROOM_MODEL = {
 
 const TEACHER_MODEL = {
   scale: 1,
-
-  // نقطة وصول المعلم داخل الصف
   position: [0, 0, -1.5] as [number, number, number],
-
   rotation: [0, Math.PI, 0] as [number, number, number],
 }
 
-// نقطة بداية المعلم قبل الدخول
-const TEACHER_ENTRY_POSITION = [0, 0, 4.5] as [
-  number,
-  number,
-  number,
+const TEACHER_ENTRY_POSITION: [number, number, number] = [
+  0,
+  0,
+  4.5,
 ]
 
 const STUDENT_MODEL = {
@@ -80,155 +76,95 @@ const STUDENT_MODEL = {
   rotation: [0, 0, 0] as [number, number, number],
 }
 
+const ENTRY_DURATION = 4.5
+const GREETING_START = 4.6
+const GREETING_END = 7.2
+const CAMERA_SCRIPT_END = 12
+
 function smooth(value: number) {
   const t = THREE.MathUtils.clamp(value, 0, 1)
   return t * t * (3 - 2 * t)
 }
 
-function findTeacherBones(scene: THREE.Object3D) {
-  let leftArm: THREE.Bone | null = null
-  let rightArm: THREE.Bone | null = null
-  let leftLeg: THREE.Bone | null = null
-  let rightLeg: THREE.Bone | null = null
-  let head: THREE.Bone | null = null
-
-  const boneNames: string[] = []
-
-  scene.traverse((object) => {
-    if (!(object instanceof THREE.Bone)) return
-
-    const name = object.name.toLowerCase().replace(/[\s_.-]/g, '')
-    boneNames.push(object.name)
-
-    if (
-      !leftArm &&
-      /leftarm|armleft|arm_l|larm/.test(name) &&
-      !/forearm|lowerarm|hand/.test(name)
-    ) {
-      leftArm = object
-    }
-
-    if (
-      !rightArm &&
-      /rightarm|armright|arm_r|rarm/.test(name) &&
-      !/forearm|lowerarm|hand/.test(name)
-    ) {
-      rightArm = object
-    }
-
-    if (
-      !leftLeg &&
-      /leftupleg|leftleg|legleft|leg_l|lleg/.test(name) &&
-      !/foot|toe|lowerleg/.test(name)
-    ) {
-      leftLeg = object
-    }
-
-    if (
-      !rightLeg &&
-      /rightupleg|rightleg|legright|leg_r|rleg/.test(name) &&
-      !/foot|toe|lowerleg/.test(name)
-    ) {
-      rightLeg = object
-    }
-
-    if (!head && name.includes('head')) {
-      head = object
-    }
-  })
-
-  console.log('Teacher GLB bone names:', boneNames)
-
-  console.log('Teacher animation bones:', {
-    leftArm: leftArm?.name ?? 'Not found',
-    rightArm: rightArm?.name ?? 'Not found',
-    leftLeg: leftLeg?.name ?? 'Not found',
-    rightLeg: rightLeg?.name ?? 'Not found',
-    head: head?.name ?? 'Not found',
-  })
-
-  return {
-    leftArm,
-    rightArm,
-    leftLeg,
-    rightLeg,
-    head,
-  }
+function lerpPosition(
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  alpha: number
+) {
+  return a.clone().lerp(b, alpha)
 }
 
-function ClassroomGLB() {
+// ============================================
+// CLASSROOM MODEL
+// ============================================
+
+function ClassroomAsset() {
   const classroom = useGLTF('/classroom.glb')
-  const teacher = useGLTF('/teacher_joe.glb')
+
+  return (
+    <Clone
+      object={classroom.scene}
+      position={CLASSROOM_MODEL.position}
+      rotation={CLASSROOM_MODEL.rotation}
+      scale={CLASSROOM_MODEL.scale}
+    />
+  )
+}
+
+// ============================================
+// STUDENT MODEL
+// ============================================
+
+function StudentAsset() {
   const student = useGLTF(
     '/stylized_anime_japanese_high_school_boy_10.glb'
   )
 
+  return (
+    <Clone
+      object={student.scene}
+      position={STUDENT_MODEL.position}
+      rotation={STUDENT_MODEL.rotation}
+      scale={STUDENT_MODEL.scale}
+    />
+  )
+}
+
+// ============================================
+// TEACHER MOVEMENT
+// ============================================
+
+function TeacherCharacter() {
+  const teacher = useGLTF('/teacher_joe.glb')
+
   const teacherRoot = useRef<THREE.Group>(null)
 
-  const bones = useRef<ReturnType<typeof findTeacherBones> | null>(
-    null
-  )
-
-  const baseRotations = useRef<{
-    leftArm: THREE.Euler
-    rightArm: THREE.Euler
-    leftLeg: THREE.Euler
-    rightLeg: THREE.Euler
-    head: THREE.Euler
-  }>({
-    leftArm: new THREE.Euler(),
-    rightArm: new THREE.Euler(),
-    leftLeg: new THREE.Euler(),
-    rightLeg: new THREE.Euler(),
-    head: new THREE.Euler(),
-  })
-
-  useEffect(() => {
-    const found = findTeacherBones(teacher.scene)
-
-    bones.current = found
-
-    if (found.leftArm) {
-      baseRotations.current.leftArm.copy(found.leftArm.rotation)
-    }
-
-    if (found.rightArm) {
-      baseRotations.current.rightArm.copy(found.rightArm.rotation)
-    }
-
-    if (found.leftLeg) {
-      baseRotations.current.leftLeg.copy(found.leftLeg.rotation)
-    }
-
-    if (found.rightLeg) {
-      baseRotations.current.rightLeg.copy(found.rightLeg.rotation)
-    }
-
-    if (found.head) {
-      baseRotations.current.head.copy(found.head.rotation)
-    }
-  }, [teacher.scene])
-
   useFrame((state) => {
-    const time = state.clock.elapsedTime
     const root = teacherRoot.current
-    const found = bones.current
 
     if (!root) return
 
-    // =====================================
-    // 1. دخول المعلم إلى الصف
-    // =====================================
+    const time = state.clock.elapsedTime
 
-    const entryDuration = 4.5
-    const entryProgress = smooth(time / entryDuration)
+    // ----------------------------------------
+    // 1. Teacher enters the classroom
+    // ----------------------------------------
 
+    const entryProgress = smooth(
+      time / ENTRY_DURATION
+    )
+
+    const startX = TEACHER_ENTRY_POSITION[0]
     const startZ = TEACHER_ENTRY_POSITION[2]
+
+    const endX = TEACHER_MODEL.position[0]
     const endZ = TEACHER_MODEL.position[2]
 
+    const isWalking = time < ENTRY_DURATION
+
     root.position.x = THREE.MathUtils.lerp(
-      TEACHER_ENTRY_POSITION[0],
-      TEACHER_MODEL.position[0],
+      startX,
+      endX,
       entryProgress
     )
 
@@ -238,160 +174,346 @@ function ClassroomGLB() {
       entryProgress
     )
 
-    const isWalking = time < entryDuration
+    // ----------------------------------------
+    // 2. Body movement while walking
+    // ----------------------------------------
 
-    // حركة خفيفة للجسم أثناء المشي
+    const walkingBounce = isWalking
+      ? Math.abs(Math.sin(time * 7)) * 0.045
+      : 0
+
+    const idleBounce = !isWalking
+      ? Math.sin(time * 1.5) * 0.018
+      : 0
+
     root.position.y =
       TEACHER_MODEL.position[1] +
-      (isWalking ? Math.abs(Math.sin(time * 7)) * 0.045 : Math.sin(time * 1.5) * 0.018)
+      walkingBounce +
+      idleBounce
 
-    // اتجاه المعلم أثناء دخوله ثم استقراره
-    const entryRotation = TEACHER_MODEL.rotation[1]
-
-    const greetingTurn =
-      time > 4.5 && time < 5.3
-        ? Math.sin(smooth((time - 4.5) / 0.8) * Math.PI) * 0.25
-        : 0
-
-    root.rotation.y = entryRotation + greetingTurn
-
-    // =====================================
-    // 2. تحريك الذراعين والرجلين والرأس
-    // =====================================
-
-    if (!found) return
-
-    const base = baseRotations.current
-
-    // حركة المشي
-    const walkCycle = time * 7
-
-    if (found.leftLeg) {
-      found.leftLeg.rotation.x =
-        base.leftLeg.x +
-        (isWalking ? Math.sin(walkCycle) * 0.45 : 0)
-    }
-
-    if (found.rightLeg) {
-      found.rightLeg.rotation.x =
-        base.rightLeg.x +
-        (isWalking ? -Math.sin(walkCycle) * 0.45 : 0)
-    }
-
-    // حركة الذراعين أثناء المشي
-    if (found.leftArm) {
-      found.leftArm.rotation.x =
-        base.leftArm.x +
-        (isWalking ? Math.sin(walkCycle + Math.PI) * 0.25 : 0)
-    }
-
-    if (found.rightArm) {
-      found.rightArm.rotation.x =
-        base.rightArm.x +
-        (isWalking ? Math.sin(walkCycle) * 0.25 : 0)
-    }
-
-    // =====================================
-    // 3. السلام على الطلاب
-    // يبدأ بعد الوصول
-    // =====================================
-
-    const greetingStart = 4.6
-    const greetingEnd = 7.2
+    // ----------------------------------------
+    // 3. Body direction
+    // ----------------------------------------
 
     const greetingActive =
-      time >= greetingStart && time <= greetingEnd
+      time >= GREETING_START &&
+      time <= GREETING_END
 
-    if (found.rightArm) {
-      if (greetingActive) {
-        const waveTime = time - greetingStart
+    const greetingTurn = greetingActive
+      ? Math.sin(
+          smooth(
+            (time - GREETING_START) /
+              (GREETING_END - GREETING_START)
+          ) * Math.PI
+        ) * 0.16
+      : 0
 
-        found.rightArm.rotation.x =
-          base.rightArm.x - 0.65
+    const teachingTurn =
+      time > GREETING_END
+        ? Math.sin(time * 0.8) * 0.045
+        : 0
 
-        found.rightArm.rotation.z =
-          base.rightArm.z -
-          0.9 +
-          Math.sin(waveTime * 8) * 0.38
-      } else if (time > greetingEnd) {
-        // يعود الذراع تدريجياً إلى وضع الشرح
-        const teachingMotion = Math.sin(time * 2.2) * 0.16
+    root.rotation.y =
+      TEACHER_MODEL.rotation[1] +
+      greetingTurn +
+      teachingTurn
 
-        found.rightArm.rotation.x =
-          THREE.MathUtils.damp(
-            found.rightArm.rotation.x,
-            base.rightArm.x - 0.2 + teachingMotion,
-            4,
-            1 / 60
-          )
+    // ----------------------------------------
+    // 4. Gentle body movement while teaching
+    // ----------------------------------------
 
-        found.rightArm.rotation.z =
-          THREE.MathUtils.damp(
-            found.rightArm.rotation.z,
-            base.rightArm.z - 0.25,
-            4,
-            1 / 60
-          )
-      }
-    }
+    root.rotation.z =
+      time > GREETING_END
+        ? Math.sin(time * 1.8) * 0.018
+        : 0
 
-    if (found.leftArm && time > greetingEnd) {
-      found.leftArm.rotation.x =
-        base.leftArm.x +
-        Math.sin(time * 2) * 0.12
-
-      found.leftArm.rotation.z =
-        base.leftArm.z + 0.12
-    }
-
-    // =====================================
-    // 4. حركة الرأس أثناء السلام والشرح
-    // =====================================
-
-    if (found.head) {
-      const headGreeting =
-        greetingActive
-          ? Math.sin((time - greetingStart) * 3) * 0.08
-          : 0
-
-      found.head.rotation.x =
-        base.head.x +
-        headGreeting +
-        (time > greetingEnd ? Math.sin(time * 1.2) * 0.035 : 0)
-
-      found.head.rotation.y =
-        base.head.y +
-        Math.sin(time * 0.8) * 0.09
+    // Slight movement while walking
+    if (isWalking) {
+      root.rotation.x =
+        Math.sin(time * 7) * 0.015
+    } else {
+      root.rotation.x = 0
     }
   })
 
   return (
-    <group>
-      <Clone
-        object={classroom.scene}
-        position={CLASSROOM_MODEL.position}
-        rotation={CLASSROOM_MODEL.rotation}
-        scale={CLASSROOM_MODEL.scale}
-      />
-
-      <group
-        ref={teacherRoot}
-        position={TEACHER_ENTRY_POSITION}
-        rotation={TEACHER_MODEL.rotation}
-        scale={TEACHER_MODEL.scale}
-      >
-        <primitive object={teacher.scene} />
-      </group>
-
-      <Clone
-        object={student.scene}
-        position={STUDENT_MODEL.position}
-        rotation={STUDENT_MODEL.rotation}
-        scale={STUDENT_MODEL.scale}
-      />
+    <group
+      ref={teacherRoot}
+      position={TEACHER_ENTRY_POSITION}
+      rotation={TEACHER_MODEL.rotation}
+      scale={TEACHER_MODEL.scale}
+    >
+      <primitive object={teacher.scene} />
     </group>
   )
 }
+
+// ============================================
+// CINEMATIC CAMERA
+// ============================================
+
+function CameraDirector({
+  controls,
+}: {
+  controls: React.RefObject<any>
+}) {
+  const desiredPosition = useRef(
+    new THREE.Vector3(0, 4.5, 10)
+  )
+
+  const desiredTarget = useRef(
+    new THREE.Vector3(0, 1, 0)
+  )
+
+  const currentPosition = useRef(
+    new THREE.Vector3(0, 4.5, 10)
+  )
+
+  const currentTarget = useRef(
+    new THREE.Vector3(0, 1, 0)
+  )
+
+  useFrame((state, delta) => {
+    const time = state.clock.elapsedTime
+    const camera = state.camera
+
+    // ----------------------------------------
+    // After the cinematic sequence, leave
+    // the camera under the user's control.
+    // ----------------------------------------
+
+    if (time >= CAMERA_SCRIPT_END) return
+
+    const teacherProgress = smooth(
+      time / ENTRY_DURATION
+    )
+
+    const teacherZ = THREE.MathUtils.lerp(
+      TEACHER_ENTRY_POSITION[2],
+      TEACHER_MODEL.position[2],
+      teacherProgress
+    )
+
+    const widePosition = new THREE.Vector3(
+      0,
+      4.5,
+      10
+    )
+
+    const wideTarget = new THREE.Vector3(
+      0,
+      1,
+      0
+    )
+
+    // ----------------------------------------
+    // Shot 1: Wide classroom introduction
+    // ----------------------------------------
+
+    const trackingPosition = new THREE.Vector3(
+      3.8,
+      3.3,
+      teacherZ + 5.2
+    )
+
+    const trackingTarget = new THREE.Vector3(
+      0,
+      1.25,
+      teacherZ - 0.5
+    )
+
+    // ----------------------------------------
+    // Shot 2: Follow teacher while entering
+    // ----------------------------------------
+
+    let position = trackingPosition
+    let target = trackingTarget
+
+    const openingBlend = smooth(time / 0.9)
+
+    if (time < 0.9) {
+      position = lerpPosition(
+        widePosition,
+        trackingPosition,
+        openingBlend
+      )
+
+      target = lerpPosition(
+        wideTarget,
+        trackingTarget,
+        openingBlend
+      )
+    }
+
+    // ----------------------------------------
+    // Shot 3: Greeting close-up
+    // ----------------------------------------
+
+    if (
+      time >= ENTRY_DURATION &&
+      time < GREETING_END
+    ) {
+      const greetingBlend = smooth(
+        (time - ENTRY_DURATION) /
+          (GREETING_END - ENTRY_DURATION)
+      )
+
+      const greetingPosition = new THREE.Vector3(
+        3.1,
+        2.7,
+        TEACHER_MODEL.position[2] + 4.1
+      )
+
+      const greetingTarget = new THREE.Vector3(
+        0,
+        1.35,
+        TEACHER_MODEL.position[2]
+      )
+
+      position = lerpPosition(
+        trackingPosition,
+        greetingPosition,
+        greetingBlend
+      )
+
+      target = lerpPosition(
+        trackingTarget,
+        greetingTarget,
+        greetingBlend
+      )
+    }
+
+    // ----------------------------------------
+    // Shot 4: Wide teaching view
+    // ----------------------------------------
+
+    if (
+      time >= GREETING_END &&
+      time < 10
+    ) {
+      const teachingBlend = smooth(
+        (time - GREETING_END) /
+          (10 - GREETING_END)
+      )
+
+      const teachingPosition = new THREE.Vector3(
+        0,
+        4.2,
+        7.5
+      )
+
+      const teachingTarget = new THREE.Vector3(
+        0,
+        1.2,
+        -1
+      )
+
+      const greetingPosition = new THREE.Vector3(
+        3.1,
+        2.7,
+        TEACHER_MODEL.position[2] + 4.1
+      )
+
+      const greetingTarget = new THREE.Vector3(
+        0,
+        1.35,
+        TEACHER_MODEL.position[2]
+      )
+
+      position = lerpPosition(
+        greetingPosition,
+        teachingPosition,
+        teachingBlend
+      )
+
+      target = lerpPosition(
+        greetingTarget,
+        teachingTarget,
+        teachingBlend
+      )
+    }
+
+    // ----------------------------------------
+    // Shot 5: Slight side angle
+    // ----------------------------------------
+
+    if (time >= 10) {
+      const sideBlend = smooth(
+        (time - 10) / 2
+      )
+
+      const teachingPosition = new THREE.Vector3(
+        0,
+        4.2,
+        7.5
+      )
+
+      const teachingTarget = new THREE.Vector3(
+        0,
+        1.2,
+        -1
+      )
+
+      const sidePosition = new THREE.Vector3(
+        3.5,
+        3.5,
+        4.5
+      )
+
+      const sideTarget = new THREE.Vector3(
+        0,
+        1.25,
+        -1.5
+      )
+
+      position = lerpPosition(
+        teachingPosition,
+        sidePosition,
+        sideBlend
+      )
+
+      target = lerpPosition(
+        teachingTarget,
+        sideTarget,
+        sideBlend
+      )
+    }
+
+    desiredPosition.current.copy(position)
+    desiredTarget.current.copy(target)
+
+    // Smooth camera movement
+    const alpha = 1 - Math.exp(-2.8 * delta)
+
+    currentPosition.current.lerp(
+      desiredPosition.current,
+      alpha
+    )
+
+    currentTarget.current.lerp(
+      desiredTarget.current,
+      alpha
+    )
+
+    camera.position.copy(currentPosition.current)
+
+    if (controls.current) {
+      controls.current.target.copy(
+        currentTarget.current
+      )
+
+      controls.current.update()
+    } else {
+      camera.lookAt(currentTarget.current)
+    }
+  })
+
+  return null
+}
+
+// ============================================
+// MAIN SCENE
+// ============================================
 
 function Scene({
   plan,
@@ -411,6 +533,8 @@ function Scene({
   })
 
   const lastReported = useRef(0)
+
+  const controls = useRef<any>(null)
 
   animation.current.plan = plan
 
@@ -432,7 +556,9 @@ function Scene({
         plan.duration
       )
 
-      if (state.elapsed - lastReported.current >= 0.1) {
+      if (
+        state.elapsed - lastReported.current >= 0.1
+      ) {
         lastReported.current = state.elapsed
         onTimeUpdate(state.elapsed)
       }
@@ -443,8 +569,15 @@ function Scene({
 
   return (
     <>
-      <color attach="background" args={['#dceaf5']} />
-      <fog attach="fog" args={['#dceaf5', 25, 60]} />
+      <color
+        attach="background"
+        args={['#dceaf5']}
+      />
+
+      <fog
+        attach="fog"
+        args={['#dceaf5', 25, 60]}
+      />
 
       <hemisphereLight
         args={['#ffffff', '#8796a5', 1.2]}
@@ -471,8 +604,19 @@ function Scene({
         color="#c5ddff"
       />
 
+      {/* Classroom */}
       <Suspense fallback={null}>
-        <ClassroomGLB />
+        <ClassroomAsset />
+      </Suspense>
+
+      {/* Teacher */}
+      <Suspense fallback={null}>
+        <TeacherCharacter />
+      </Suspense>
+
+      {/* Student */}
+      <Suspense fallback={null}>
+        <StudentAsset />
       </Suspense>
 
       <ContactShadows
@@ -484,6 +628,7 @@ function Scene({
       />
 
       <OrbitControls
+        ref={controls}
         makeDefault
         target={[0, 1, 0]}
         minDistance={2}
@@ -492,9 +637,15 @@ function Scene({
         enableDamping
         dampingFactor={0.08}
       />
+
+      <CameraDirector controls={controls} />
     </>
   )
 }
+
+// ============================================
+// EXPORTED COMPONENT
+// ============================================
 
 export default function LessonCompanionScene({
   playing,
@@ -533,6 +684,12 @@ export default function LessonCompanionScene({
   )
 }
 
+// ============================================
+// PRELOAD MODELS
+// ============================================
+
 useGLTF.preload('/classroom.glb')
 useGLTF.preload('/teacher_joe.glb')
-useGLTF.preload('/stylized_anime_japanese_high_school_boy_10.glb')
+useGLTF.preload(
+  '/stylized_anime_japanese_high_school_boy_10.glb'
+)
