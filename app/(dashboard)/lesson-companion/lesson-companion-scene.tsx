@@ -8,7 +8,7 @@ import * as THREE from 'three'
 type Position = [number, number, number]
 type ActionType = 'walk' | 'turn' | 'jump' | 'wave' | 'reach' | 'lower_head' | 'idle' | 'sit' | 'stand' | 'speak' | 'write' | 'point' | 'raise_hand'
 type Character = {
-  id: 'teacher' | 'student' | \`student-\${number}\`
+  id: 'teacher' | 'student' | `student-${number}`
   position: Position
   actions: { type: ActionType; start: number; duration: number; targetPosition?: Position; direction?: number }[]
 }
@@ -220,7 +220,7 @@ function Scene({ plan, playing, currentTime, onTimeUpdate }: {
   })
   const time = elapsed.current
   const students = useMemo(() => Array.from({ length: 6 }, (_, i) => ({
-    id: \`student-\${i + 1}\`, position: STUDENT_SEATS[i],
+    id: `student-${i + 1}`, position: STUDENT_SEATS[i],
   })), [])
   return <>
     <color attach="background" args={['#dcecf3']} />
