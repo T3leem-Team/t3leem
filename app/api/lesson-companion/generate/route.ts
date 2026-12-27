@@ -7,7 +7,7 @@ export const runtime = 'nodejs'
 const MODEL = 'gemini-3.1-flash-lite'
 const MAX_PROMPT_LENGTH = 3000
 
-const characterIds = ['teacher', 'student'] as const
+const characterIds = ['teacher', 'student-1', 'student-2', 'student-3', 'student-4', 'student-5', 'student-6'] as const
 
 const actionTypes = [
   'walk',
@@ -61,6 +61,8 @@ type ScenePlan = {
     scale?: number
     color?: string
   }[]
+  boardContent?: string
+  instructions?: string
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -124,8 +126,11 @@ function normalizeScenePlan(data: unknown): ScenePlan | null {
 
     usedIds.add(id)
 
+    const studentIndex = id.startsWith('student-') ? Number(id.split('-')[1]) - 1 : 0
     const fallbackPosition: Position =
-      id === 'teacher' ? [0, 0, -1.5] : [0, 0, 1.5]
+      id === 'teacher'
+        ? [0, 0, -1.5]
+        : [((studentIndex % 3) - 1) * 2.1, 0, 1.5 + Math.floor(studentIndex / 3) * 1.35]
 
     const position = normalizePosition(
       rawCharacter.position,
@@ -210,10 +215,10 @@ function normalizeScenePlan(data: unknown): ScenePlan | null {
       actions,
     })
 
-    if (characters.length >= 2) break
+    if (characters.length >= 7) break
   }
 
-  // لا نسمح بإنشاء مشهد بدون المعلم
+  // Ensure the teacher and six individually-addressable students are present.
   if (!usedIds.has('teacher')) {
     characters.unshift({
       id: 'teacher',
@@ -225,6 +230,16 @@ function normalizeScenePlan(data: unknown): ScenePlan | null {
           duration,
         },
       ],
+    })
+  }
+
+  for (let index = 1; index <= 6; index++) {
+    const id = `student-${index}` as (typeof characterIds)[number]
+    if (usedIds.has(id)) continue
+    characters.push({
+      id,
+      position: [((index - 1) % 3 - 1) * 2.1, 0, 1.5 + Math.floor((index - 1) / 3) * 1.35],
+      actions: [{ type: 'idle', start: 0, duration }],
     })
   }
 
@@ -281,6 +296,8 @@ function normalizeScenePlan(data: unknown): ScenePlan | null {
     environment: 'classroom',
     characters,
     objects,
+    boardContent: typeof data.boardContent === 'string' ? data.boardContent.trim().slice(0, 260) : '',
+    instructions: typeof data.instructions === 'string' ? data.instructions.trim().slice(0, 1000) : '',
   }
 }
 
@@ -299,6 +316,10 @@ export async function POST(request: NextRequest) {
 
     const prompt =
       typeof body.prompt === 'string' ? body.prompt.trim() : ''
+    const boardContent =
+      typeof body.boardContent === 'string' ? body.boardContent.trim().slice(0, 500) : ''
+    const instructions =
+      typeof body.instructions === 'string' ? body.instructions.trim().slice(0, 1000) : ''
 
     if (!prompt) {
       return NextResponse.json(
@@ -331,7 +352,7 @@ ${prompt}
 
 الشخصيات:
 - teacher: المعلم teacher_joe.glb
-- student: الطالب stylized_anime_japanese_high_school_boy_10.glb
+- student-1 إلى student-6: ستة طلاب مستقلين يستخدمون نموذج stylized_anime_japanese_high_school_boy_10.glb نفسه
 
 البيئة:
 - classroom: الفصل classroom.glb
@@ -339,7 +360,7 @@ ${prompt}
 ممنوع إنشاء شخصيات أو بيئات أخرى.
 
 الشخصيات المسموحة في JSON:
-teacher, student
+teacher, student-1, student-2, student-3, student-4, student-5, student-6
 
 الحركات المسموحة فقط:
 walk, turn, jump, wave, reach, lower_head, idle
@@ -352,7 +373,7 @@ shape, board
 قواعد إنشاء المشهد:
 
 1. اجعل المعلم الشخصية الأساسية في الشرح.
-2. استخدم الطالب عند وجود تفاعل مناسب في الشرح.
+2. أنشئ ستة طلاب مستقلين دائماً، واستخدم معرفات student-1 إلى student-6. اجعل لكل طالب أفعالاً مستقلة مناسبة للتعليمات.
 3. اربط كل حركة بمحتوى شرح المعلم، ولا تضف أحداثاً لا علاقة لها بالدرس.
 4. اجعل الحركات متتابعة زمنياً ومنطقية.
 5. walk يجب أن يحتوي targetPosition.
@@ -363,12 +384,12 @@ shape, board
 10. لا تستخدم أي بيئة غير classroom.
 11. مواقع الشخصيات والعناصر ضمن المجال من -8 إلى 8.
 12. مدة المشهد بين 10 و60 ثانية.
-13. اجعل لكل شخصية actions مصفوفة حتى لو كانت فارغة.
+13. أعد المعلم وستة طلاب بالضبط، ولكل شخصية actions مستقلة حتى لو كانت فارغة.
 14. لا تكرر العناصر دون حاجة.
 15. لا تضع الشخصيات أو العناصر في مواقع بعيدة عن الفصل.
 16. استخدم أوقاتاً متدرجة ومناسبة للشرح، ولا تضع جميع الحركات عند الثانية صفر.
 17. اجعل العنوان باللغة العربية.
-18. أعد JSON فقط دون Markdown أو تعليقات.
+18. ضع نص السبورة في boardContent والتعليمات في instructions داخل JSON. أعد JSON فقط دون Markdown أو تعليقات.
 
 شكل JSON المطلوب:
 
@@ -376,6 +397,8 @@ shape, board
   "title": "عنوان الدرس",
   "duration": 30,
   "environment": "classroom",
+  "boardContent": "نقاط الدرس على السبورة",
+  "instructions": "تعليمات التنفيذ",
   "characters": [
     {
       "id": "teacher",
@@ -396,7 +419,7 @@ shape, board
       ]
     },
     {
-      "id": "student",
+      "id": "student-1",
       "position": [0, 0, 1.5],
       "actions": [
         {
@@ -404,6 +427,73 @@ shape, board
           "start": 5,
           "duration": 2,
           "direction": 3.14
+        }
+      ]
+    },
+    {
+      "id": "student-1",
+      "position": [-2.1, 0, 1.5],
+      "actions": [
+        {
+          "type": "wave",
+          "start": 5,
+          "duration": 2
+        }
+      ]
+    },
+    {
+      "id": "student-2",
+      "position": [0, 0, 1.5],
+      "actions": [
+        {
+          "type": "turn",
+          "start": 7,
+          "duration": 2,
+          "direction": 3.14
+        }
+      ]
+    },
+    {
+      "id": "student-3",
+      "position": [2.1, 0, 1.5],
+      "actions": [
+        {
+          "type": "lower_head",
+          "start": 9,
+          "duration": 2
+        }
+      ]
+    },
+    {
+      "id": "student-4",
+      "position": [-2.1, 0, 2.85],
+      "actions": [
+        {
+          "type": "idle",
+          "start": 11,
+          "duration": 2
+        }
+      ]
+    },
+    {
+      "id": "student-5",
+      "position": [0, 0, 2.85],
+      "actions": [
+        {
+          "type": "reach",
+          "start": 13,
+          "duration": 2
+        }
+      ]
+    },
+    {
+      "id": "student-6",
+      "position": [2.1, 0, 2.85],
+      "actions": [
+        {
+          "type": "jump",
+          "start": 15,
+          "duration": 2
         }
       ]
     }
