@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'tools/blender/**'
+      - 'tools/blender/generate_taleem_boy.py'
       - '.github/workflows/build-boy-glb.yml'
   workflow_dispatch:
 
