@@ -9,10 +9,8 @@ os.makedirs(OUT, exist_ok=True)
 def clear_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
-    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials, bpy.data.actions, bpy.data.armatures):
-        for block in list(datablocks):
-            if block.users == 0:
-                datablocks.remove(block)
+    # Keep pre-created shared materials/actions alive; Blender removes unused
+    # material datablocks here otherwise and later object creation gets stale refs.
 
 def mat(name, color, metallic=0.0, roughness=0.55):
     m = bpy.data.materials.new(name)
