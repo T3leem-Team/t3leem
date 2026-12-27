@@ -1,871 +1,251 @@
-
 'use client'
 
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import {
-  Clone,
-  ContactShadows,
-  Text,
-  OrbitControls,
-  useGLTF,
-} from '@react-three/drei'
+import { ContactShadows, OrbitControls, Text } from '@react-three/drei'
 import * as THREE from 'three'
 
 type Position = [number, number, number]
-
-type ActionType =
-  | 'walk'
-  | 'turn'
-  | 'jump'
-  | 'wave'
-  | 'reach'
-  | 'lower_head'
-  | 'idle'
-
+type ActionType = 'walk' | 'turn' | 'jump' | 'wave' | 'reach' | 'lower_head' | 'idle' | 'sit' | 'stand' | 'speak' | 'write' | 'point' | 'raise_hand'
 type Character = {
-  id: 'teacher' | 'student' | `student-${number}`
+  id: 'teacher' | 'student' | \`student-\${number}\`
   position: Position
-  actions: {
-    type: ActionType
-    start: number
-    duration: number
-    targetPosition?: Position
-    direction?: number
-  }[]
+  actions: { type: ActionType; start: number; duration: number; targetPosition?: Position; direction?: number }[]
 }
-
-type SceneObject = {
-  type: string
-  position: Position
-  scale?: number
-  color?: string
-}
-
+type SceneObject = { type: string; position: Position; scale?: number; color?: string }
 export type ScenePlan = {
-  title: string
-  duration: number
-  environment: 'classroom'
-  characters: Character[]
-  objects: SceneObject[]
-  boardContent?: string
-  instructions?: string
+  title: string; duration: number; environment: 'classroom'; characters: Character[]
+  objects: SceneObject[]; boardContent?: string; instructions?: string
 }
 
-const TEACHER_DEFAULT: Position = [0, 0, -1.5]
-const STUDENT_DEFAULT: Position = [0, 0, 1.5]
+const STUDENT_SEATS: Position[] = [
+  [-2.5, 0, 1.55], [0, 0, 1.55], [2.5, 0, 1.55],
+  [-2.5, 0, 3.65], [0, 0, 3.65], [2.5, 0, 3.65],
+]
+const TEACHER_HOME: Position = [0, 0, -2.4]
+const BOARD_POSITION: Position = [0, 2.45, -5.25]
+const clamp01 = (n: number) => THREE.MathUtils.clamp(n, 0, 1)
+const smooth = (n: number) => { const t = clamp01(n); return t * t * (3 - 2 * t) }
 
-const TEACHER_ROTATION = Math.PI
-
-function clamp01(value: number) {
-  return THREE.MathUtils.clamp(value, 0, 1)
-}
-
-function smooth(value: number) {
-  const t = clamp01(value)
-  return t * t * (3 - 2 * t)
-}
-
-function getCharacterPose(
-  character: Character | undefined,
-  defaultPosition: Position,
-  time: number,
-  baseRotation: number
-) {
-  const position = new THREE.Vector3(
-    ...(character?.position ?? defaultPosition)
-  )
-
-  let rotationY = baseRotation
-  let rotationX = 0
-  let rotationZ = 0
-  let extraY = 0
-
-  if (!character) {
-    return {
-      position,
-      rotationY,
-      rotationX,
-      rotationZ,
-      extraY,
+function poseAt(character: Character | undefined, fallback: Position, time: number, teacher = false) {
+  const base = character?.position ?? fallback
+  const position = new THREE.Vector3(...base)
+  let standing = teacher
+  let rotation = teacher ? Math.PI : 0
+  let walk = 0
+  let wave = 0
+  let reach = 0
+  let point = 0
+  let hand = 0
+  let speaking = 0
+  let writing = 0
+  let bow = 0
+  let jump = 0
+  const actions = [...(character?.actions ?? [])].sort((a, b) => a.start - b.start)
+  for (const a of actions) {
+    const p = smooth((time - a.start) / Math.max(a.duration, 0.01))
+    const active = time >= a.start && time <= a.start + a.duration
+    const done = time > a.start + a.duration
+    if (a.type === 'walk' && a.targetPosition && time >= a.start) {
+      const from = new THREE.Vector3(...base)
+      for (const prev of actions) {
+        if (prev === a || prev.start >= a.start) break
+        if (prev.type === 'walk' && prev.targetPosition && time >= prev.start + prev.duration) from.set(...prev.targetPosition)
+      }
+      const target = new THREE.Vector3(...a.targetPosition)
+      position.copy(from.lerp(target, p))
+      standing = true
+      walk = active ? Math.sin(p * Math.PI * 8) : 0
+      rotation = Math.atan2(target.x - from.x, target.z - from.z)
+      if (done) position.copy(target)
     }
-  }
-
-  const actions = [...character.actions].sort(
-    (a, b) => a.start - b.start
-  )
-
-  for (const action of actions) {
-    const start = action.start
-    const end = start + action.duration
-    const progress = clamp01((time - start) / action.duration)
-    const active = time >= start && time <= end
-    const completed = time > end
-
-    if (action.type === 'walk' && action.targetPosition) {
-      const target = new THREE.Vector3(
-        ...action.targetPosition
-      )
-
-      const walkStart = new THREE.Vector3(
-        ...(character.position ?? defaultPosition)
-      )
-
-      for (const previous of actions) {
-        if (
-          previous === action ||
-          previous.start >= action.start
-        ) {
-          break
-        }
-
-        if (
-          previous.type === 'walk' &&
-          previous.targetPosition &&
-          time >= previous.start + previous.duration
-        ) {
-          walkStart.set(...previous.targetPosition)
-        }
-      }
-
-      if (time >= start) {
-        position.copy(
-          walkStart.clone().lerp(target, smooth(progress))
-        )
-      }
-
-      if (active) {
-        const dx = target.x - walkStart.x
-        const dz = target.z - walkStart.z
-
-        if (Math.abs(dx) + Math.abs(dz) > 0.001) {
-          rotationY = Math.atan2(dx, dz)
-        }
-
-        extraY += Math.abs(Math.sin(progress * Math.PI * 4)) * 0.035
-      } else if (completed) {
-        position.copy(target)
-      }
-    }
-
-    if (action.type === 'turn' && action.direction !== undefined) {
-      if (time >= start) {
-        const turnProgress = smooth(progress)
-
-        rotationY = THREE.MathUtils.lerp(
-          baseRotation,
-          action.direction,
-          turnProgress
-        )
-
-        if (completed) {
-          rotationY = action.direction
-        }
-      }
-    }
-
+    if (a.type === 'sit' && time >= a.start) standing = done ? false : !active ? standing : false
+    if (a.type === 'stand' && time >= a.start) standing = true
+    if (a.type === 'turn' && time >= a.start) rotation = THREE.MathUtils.lerp(rotation, a.direction ?? rotation, p)
     if (active) {
-      if (action.type === 'jump') {
-        extraY += Math.sin(progress * Math.PI) * 0.65
-      }
-
-      if (action.type === 'wave') {
-        // حركة ترحيب تقريبية بالجسم إلى أن تتم إضافة Rig.
-        rotationZ += Math.sin(progress * Math.PI * 4) * 0.09
-        rotationY += Math.sin(progress * Math.PI * 2) * 0.12
-      }
-
-      if (action.type === 'reach') {
-        rotationX += Math.sin(progress * Math.PI) * 0.16
-        position.z -= Math.sin(progress * Math.PI) * 0.12
-      }
-
-      if (action.type === 'lower_head') {
-        rotationX += Math.sin(progress * Math.PI) * 0.12
-      }
-
-      if (action.type === 'idle') {
-        extraY += Math.sin(time * 2) * 0.015
-        rotationZ += Math.sin(time * 1.5) * 0.012
-      }
+      if (a.type === 'wave') wave = Math.sin(p * Math.PI * 5) * (1 - p * 0.25)
+      if (a.type === 'reach') reach = Math.sin(p * Math.PI)
+      if (a.type === 'point') point = 1
+      if (a.type === 'raise_hand') hand = 1
+      if (a.type === 'speak') speaking = 1
+      if (a.type === 'write') writing = 1
+      if (a.type === 'lower_head') bow = Math.sin(p * Math.PI)
+      if (a.type === 'jump') jump = Math.sin(p * Math.PI)
+      if (a.type === 'idle') speaking = 0
     }
   }
-
-  return {
-    position,
-    rotationY,
-    rotationX,
-    rotationZ,
-    extraY,
-  }
+  return { position, standing, rotation, walk, wave, reach, point, hand, speaking, writing, bow, jump }
 }
 
-// ============================================
-// CLASSROOM
-// ============================================
-
-function ClassroomAsset() {
-  const classroom = useGLTF('/classroom.glb')
-
-  return <Clone object={classroom.scene} />
+function RoundedBox({ size, color, radius = 0.08 }: { size: [number, number, number]; color: string; radius?: number }) {
+  return <mesh castShadow receiveShadow><boxGeometry args={size} /><meshStandardMaterial color={color} roughness={0.72} /></mesh>
 }
 
-// ============================================
-// TEACHER
-// ============================================
-
-function TeacherCharacter({
-  plan,
-  time,
-}: {
-  plan: ScenePlan | null
-  time: number
-}) {
-  const teacher = useGLTF('/teacher_joe.glb')
-  const root = useRef<THREE.Group>(null)
-
-  useFrame(() => {
-    if (!root.current) return
-
-    const character = plan?.characters.find(
-      (item) => item.id === 'teacher'
-    )
-
-    const pose = getCharacterPose(
-      character,
-      TEACHER_DEFAULT,
-      time,
-      TEACHER_ROTATION
-    )
-
-    root.current.position.set(
-      pose.position.x,
-      pose.position.y + pose.extraY,
-      pose.position.z
-    )
-
-    root.current.rotation.set(
-      pose.rotationX,
-      pose.rotationY,
-      pose.rotationZ
-    )
-  })
-
+function Classroom() {
   return (
-    <group
-      ref={root}
-      position={TEACHER_DEFAULT}
-      rotation={[0, TEACHER_ROTATION, 0]}
-    >
-      <Clone object={teacher.scene} />
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow>
+        <planeGeometry args={[18, 18]} /><meshStandardMaterial color="#d8c7a8" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 3.3, -6.1]} receiveShadow><boxGeometry args={[13, 6.8, 0.22]} /><meshStandardMaterial color="#f1e8d8" /></mesh>
+      <mesh position={[-6.35, 3.2, 0]}><boxGeometry args={[0.22, 6.5, 12]} /><meshStandardMaterial color="#e8dfd1" /></mesh>
+      <mesh position={[6.35, 3.2, 0]}><boxGeometry args={[0.22, 6.5, 12]} /><meshStandardMaterial color="#e8dfd1" /></mesh>
+      <mesh position={[0, 6.65, 0]}><boxGeometry args={[13, 0.18, 12]} /><meshStandardMaterial color="#fffaf0" /></mesh>
+      {[-4.4, -1.5, 1.5, 4.4].map((x) => <group key={x} position={[x, 3.8, -5.94]}>
+        <mesh><boxGeometry args={[2.1, 1.8, 0.12]} /><meshStandardMaterial color="#9bc9df" emissive="#4b91b8" emissiveIntensity={0.12} /></mesh>
+        <mesh position={[0, 0, 0.08]}><boxGeometry args={[2.22, 0.09, 0.16]} /><meshStandardMaterial color="#fffaf0" /></mesh>
+        <mesh position={[0, 0.94, 0.08]}><boxGeometry args={[2.22, 0.09, 0.16]} /><meshStandardMaterial color="#fffaf0" /></mesh>
+      </group>)}
+      <group position={[0, 2.45, -5.45]}>
+        <RoundedBox size={[5.5, 2.15, 0.18]} color="#24594b" radius={0.05} />
+        <mesh position={[0, -1.12, 0.03]}><boxGeometry args={[5.7, 0.12, 0.3]} /><meshStandardMaterial color="#bd8c53" /></mesh>
+        <mesh position={[0, 0, 0.105]}><planeGeometry args={[5.15, 1.82]} /><meshStandardMaterial color="#1d5144" roughness={1} /></mesh>
+      </group>
+      {[-2.5, 0, 2.5].map((x, i) => [1.55, 3.65].map((z, j) => <Desk key={i + '-' + j} position={[x, 0, z]} />))}
+      <mesh position={[0, 0.08, -3.65]}><boxGeometry args={[2.5, 0.16, 0.9]} /><meshStandardMaterial color="#b9834d" /></mesh>
+      <mesh position={[0, 0.55, -3.65]}><boxGeometry args={[0.08, 0.85, 0.08]} /><meshStandardMaterial color="#765033" /></mesh>
+      <ContactShadows position={[0, -0.105, 0]} opacity={0.3} scale={17} blur={2.5} far={7} />
     </group>
   )
 }
 
-// ============================================
-// STUDENT
-// ============================================
-
-function StudentCharacter({
-  plan,
-  time,
-  characterId,
-  defaultPosition,
-}: {
-  plan: ScenePlan | null
-  time: number
-  characterId: string
-  defaultPosition: Position
-}) {
-  const student = useGLTF(
-    '/stylized_anime_japanese_high_school_boy_10.glb'
-  )
-
-  const root = useRef<THREE.Group>(null)
-
-  useFrame(() => {
-    if (!root.current) return
-
-    const character = plan?.characters.find(
-      (item) => item.id === characterId
-    )
-
-    const pose = getCharacterPose(
-      character,
-      defaultPosition,
-      time,
-      0
-    )
-
-    root.current.position.set(
-      pose.position.x,
-      pose.position.y + pose.extraY,
-      pose.position.z
-    )
-
-    root.current.rotation.set(
-      pose.rotationX,
-      pose.rotationY,
-      pose.rotationZ
-    )
-  })
-
-  return (
-    <group ref={root} position={defaultPosition}>
-      <Clone object={student.scene} />
-    </group>
-  )
+function Desk({ position }: { position: Position }) {
+  return <group position={position}>
+    <mesh position={[0, 0.92, 0]} castShadow><boxGeometry args={[1.65, 0.13, 0.92]} /><meshStandardMaterial color="#c58d56" roughness={0.7} /></mesh>
+    {[-0.68, 0.68].map(x => [-0.34, 0.34].map(z => <mesh key={x + ':' + z} position={[x, 0.44, z]}><boxGeometry args={[0.09, 0.88, 0.09]} /><meshStandardMaterial color="#805a3b" /></mesh>))}
+    <mesh position={[0, 0.48, 0.88]}><boxGeometry args={[1.1, 0.08, 0.08]} /><meshStandardMaterial color="#805a3b" /></mesh>
+    <mesh position={[0, 0.48, 1.08]}><boxGeometry args={[1.1, 0.08, 0.08]} /><meshStandardMaterial color="#805a3b" /></mesh>
+  </group>
 }
 
-// ============================================
-// EDUCATIONAL OBJECTS
-// ============================================
+const skinTones = ['#f0c5a2', '#d9a47d', '#f4d0ad', '#b97955', '#e6b18c', '#c98e6c', '#f1c9a4']
+const shirtColors = ['#3976a8', '#c65d4b', '#55946f', '#8b6bb0', '#d49a43', '#4c8e9d', '#b85c83']
 
-function EducationalObject({
-  item,
-}: {
-  item: SceneObject
+function CartoonPerson({ id, plan, time, position, teacher = false }: {
+  id: string; plan: ScenePlan | null; time: number; position: Position; teacher?: boolean
 }) {
-  const group = useRef<THREE.Group>(null)
-
-  const color = item.color ?? '#60a5fa'
-  const scale = item.scale ?? 1
-
+  const root = useRef<THREE.Group>(null)
+  const head = useRef<THREE.Group>(null)
+  const leftArm = useRef<THREE.Group>(null)
+  const rightArm = useRef<THREE.Group>(null)
+  const leftLeg = useRef<THREE.Group>(null)
+  const rightLeg = useRef<THREE.Group>(null)
+  const jaw = useRef<THREE.Group>(null)
+  const character = plan?.characters.find(c => c.id === id)
+  const palette = teacher ? 0 : Math.max(0, Number(id.split('-')[1] ?? 1) - 1) % 6 + 1
+  const skin = skinTones[palette]
+  const shirt = teacher ? '#315b83' : shirtColors[palette]
   useFrame((state) => {
-    if (!group.current) return
-
-    group.current.rotation.y =
-      Math.sin(state.clock.elapsedTime * 0.7) * 0.035
-
-    group.current.position.y =
-      item.position[1] +
-      Math.sin(state.clock.elapsedTime * 1.2) * 0.025
-  })
-
-  const material = (
-    <meshStandardMaterial
-      color={color}
-      roughness={0.65}
-      metalness={0.05}
-    />
-  )
-
-  let model = null
-
-  switch (item.type) {
-    case 'ball':
-      model = (
-        <mesh>
-          <sphereGeometry args={[0.45, 24, 24]} />
-          {material}
-        </mesh>
-      )
-      break
-
-    case 'planet':
-      model = (
-        <group>
-          <mesh>
-            <sphereGeometry args={[0.55, 32, 32]} />
-            {material}
-          </mesh>
-          <mesh rotation={[Math.PI / 2.5, 0, 0]}>
-            <torusGeometry args={[0.8, 0.07, 8, 48]} />
-            <meshStandardMaterial color="#eab308" />
-          </mesh>
-        </group>
-      )
-      break
-
-    case 'star':
-      model = (
-        <mesh>
-          <octahedronGeometry args={[0.5, 0]} />
-          <meshStandardMaterial
-            color={item.color ?? '#facc15'}
-            emissive={item.color ?? '#facc15'}
-            emissiveIntensity={0.25}
-          />
-        </mesh>
-      )
-      break
-
-    case 'rock':
-      model = (
-        <mesh rotation={[0.2, 0.3, 0.1]}>
-          <dodecahedronGeometry args={[0.45, 0]} />
-          {material}
-        </mesh>
-      )
-      break
-
-    case 'plant':
-      model = (
-        <group>
-          <mesh position={[0, 0.25, 0]}>
-            <cylinderGeometry args={[0.2, 0.28, 0.5, 12]} />
-            <meshStandardMaterial color="#a16207" />
-          </mesh>
-          <mesh position={[0, 0.8, 0]}>
-            <sphereGeometry args={[0.4, 16, 16]} />
-            <meshStandardMaterial color="#16a34a" />
-          </mesh>
-        </group>
-      )
-      break
-
-    case 'book':
-      model = (
-        <group>
-          <mesh>
-            <boxGeometry args={[0.65, 0.12, 0.85]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <mesh position={[0, 0.07, 0]}>
-            <boxGeometry args={[0.6, 0.015, 0.78]} />
-            <meshStandardMaterial color="#fff7ed" />
-          </mesh>
-        </group>
-      )
-      break
-
-    case 'microscope':
-      model = (
-        <group>
-          <mesh position={[0, 0.35, 0]}>
-            <cylinderGeometry args={[0.08, 0.08, 0.7, 12]} />
-            <meshStandardMaterial color="#64748b" />
-          </mesh>
-          <mesh position={[0.15, 0.65, 0]}>
-            <boxGeometry args={[0.35, 0.12, 0.16]} />
-            <meshStandardMaterial color="#334155" />
-          </mesh>
-          <mesh position={[0, 0.05, 0]}>
-            <boxGeometry args={[0.55, 0.12, 0.45]} />
-            <meshStandardMaterial color="#475569" />
-          </mesh>
-        </group>
-      )
-      break
-
-    case 'rocket':
-      model = (
-        <group rotation={[0, 0, -Math.PI / 2]}>
-          <mesh>
-            <coneGeometry args={[0.25, 0.9, 16]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <mesh position={[0, -0.35, 0]}>
-            <cylinderGeometry args={[0.25, 0.25, 0.25, 16]} />
-            <meshStandardMaterial color="#64748b" />
-          </mesh>
-        </group>
-      )
-      break
-
-    case 'atom':
-    case 'molecule':
-      model = (
-        <group>
-          <mesh>
-            <sphereGeometry args={[0.2, 16, 16]} />
-            <meshStandardMaterial color="#f97316" />
-          </mesh>
-          {[0, 1, 2].map((index) => (
-            <mesh
-              key={index}
-              rotation={[
-                index * 0.8,
-                index * 1.1,
-                index * 0.5,
-              ]}
-            >
-              <torusGeometry args={[0.55, 0.025, 8, 32]} />
-              <meshStandardMaterial color="#38bdf8" />
-            </mesh>
-          ))}
-        </group>
-      )
-      break
-
-    case 'cloud':
-      model = (
-        <group>
-          {[
-            [-0.25, 0, 0],
-            [0, 0.15, 0],
-            [0.25, 0, 0],
-          ].map((position, index) => (
-            <mesh
-              key={index}
-              position={position as Position}
-            >
-              <sphereGeometry args={[0.3, 16, 16]} />
-              <meshStandardMaterial color="#e2e8f0" />
-            </mesh>
-          ))}
-        </group>
-      )
-      break
-
-    case 'chair':
-      model = (
-        <group>
-          <mesh position={[0, 0.45, 0]}>
-            <boxGeometry args={[0.7, 0.12, 0.7]} />
-            {material}
-          </mesh>
-          <mesh position={[0, 0.85, -0.28]}>
-            <boxGeometry args={[0.7, 0.75, 0.12]} />
-            {material}
-          </mesh>
-        </group>
-      )
-      break
-
-    case 'table':
-    case 'board':
-      model = (
-        <mesh>
-          <boxGeometry
-            args={
-              item.type === 'board'
-                ? [1.8, 1.1, 0.08]
-                : [1.3, 0.12, 0.9]
-            }
-          />
-          <meshStandardMaterial
-            color={
-              item.type === 'board'
-                ? '#166534'
-                : '#a16207'
-            }
-          />
-        </mesh>
-      )
-      break
-
-    case 'number':
-    case 'shape':
-      model = (
-        <mesh>
-          <torusGeometry args={[0.4, 0.12, 8, 24]} />
-          {material}
-        </mesh>
-      )
-      break
-
-    default:
-      model = (
-        <mesh>
-          <boxGeometry args={[0.5, 0.5, 0.5]} />
-          {material}
-        </mesh>
-      )
-  }
-
-  return (
-    <group
-      ref={group}
-      position={item.position}
-      scale={scale}
-    >
-      {model}
-    </group>
-  )
-}
-
-// ============================================
-// CAMERA
-// ============================================
-
-function CameraDirector({
-  controls,
-  plan,
-  time,
-}: {
-  controls: React.RefObject<any>
-  plan: ScenePlan | null
-  time: number
-}) {
-  const cameraPosition = useRef(
-    new THREE.Vector3(0, 4.5, 9)
-  )
-
-  const cameraTarget = useRef(
-    new THREE.Vector3(0, 1, 0)
-  )
-
-  useFrame((state, delta) => {
-    const camera = state.camera
-
-    const teacher = plan?.characters.find(
-      (item) => item.id === 'teacher'
-    )
-
-    const teacherPose = getCharacterPose(
-      teacher,
-      TEACHER_DEFAULT,
-      time,
-      TEACHER_ROTATION
-    )
-
-    const activeTeacherAction = teacher?.actions.find(
-      (action) =>
-        time >= action.start &&
-        time <= action.start + action.duration
-    )
-
-    const isCloseShot =
-      activeTeacherAction?.type === 'reach' ||
-      activeTeacherAction?.type === 'wave'
-
-    const desiredPosition = isCloseShot
-      ? new THREE.Vector3(
-          teacherPose.position.x + 2.8,
-          2.8,
-          teacherPose.position.z + 4.5
-        )
-      : new THREE.Vector3(
-          teacherPose.position.x + 1.5,
-          4.2,
-          teacherPose.position.z + 8
-        )
-
-    const desiredTarget = new THREE.Vector3(
-      teacherPose.position.x,
-      1.2,
-      teacherPose.position.z
-    )
-
-    const alpha = 1 - Math.exp(-2.5 * delta)
-
-    cameraPosition.current.lerp(
-      desiredPosition,
-      alpha
-    )
-
-    cameraTarget.current.lerp(
-      desiredTarget,
-      alpha
-    )
-
-    camera.position.copy(cameraPosition.current)
-
-    if (controls.current) {
-      controls.current.target.copy(
-        cameraTarget.current
-      )
-      controls.current.update()
-    } else {
-      camera.lookAt(cameraTarget.current)
+    if (!root.current) return
+    const t = state.clock.elapsedTime
+    const p = poseAt(character, position, time, teacher)
+    root.current.position.set(p.position.x, p.position.y + p.jump * 0.35 + (p.walk ? Math.abs(p.walk) * 0.035 : 0), p.position.z)
+    root.current.rotation.y = p.rotation
+    const seated = !p.standing
+    if (head.current) {
+      head.current.rotation.x = p.bow * 0.22 + Math.sin(t * 1.7 + palette) * 0.018
+      head.current.rotation.y = Math.sin(t * 0.8 + palette) * 0.035
     }
+    if (leftArm.current) {
+      leftArm.current.rotation.x = p.walk ? Math.sin(t * 8 + 1) * 0.42 : p.writing ? -1.12 : p.reach ? -1.2 : 0.04
+      leftArm.current.rotation.z = p.hand ? 0.15 : p.point ? 0.2 : 0.08
+    }
+    if (rightArm.current) {
+      rightArm.current.rotation.x = p.wave ? -1.8 : p.walk ? Math.sin(t * 8) * 0.42 : p.writing ? -1.3 : p.reach ? -1.35 : p.point ? -1.55 : p.hand ? -1.85 : 0.04
+      rightArm.current.rotation.z = p.wave ? Math.sin(t * 13) * 0.5 : p.point ? -0.35 : p.hand ? -0.12 : -0.08
+    }
+    if (leftLeg.current) leftLeg.current.rotation.x = seated ? -1.15 : p.walk ? Math.sin(t * 8) * 0.55 : 0
+    if (rightLeg.current) rightLeg.current.rotation.x = seated ? -1.15 : p.walk ? Math.sin(t * 8 + Math.PI) * 0.55 : 0
+    if (jaw.current) jaw.current.rotation.x = p.speaking ? 0.16 + Math.abs(Math.sin(t * 12 + palette)) * 0.34 : 0
   })
-
-  return null
+  return <group ref={root} position={position}>
+    {/* articulated torso and neck */}
+    <mesh position={[0, 1.12, 0]} castShadow><capsuleGeometry args={[teacher ? 0.39 : 0.34, 0.68, 6, 12]} /><meshStandardMaterial color={shirt} roughness={0.8} /></mesh>
+    <mesh position={[0, 1.52, 0]}><cylinderGeometry args={[0.12, 0.13, 0.2, 12]} /><meshStandardMaterial color={skin} /></mesh>
+    <group ref={head} position={[0, 1.91, 0]}>
+      <mesh castShadow><sphereGeometry args={[teacher ? 0.38 : 0.34, 24, 24]} /><meshStandardMaterial color={skin} roughness={0.72} /></mesh>
+      <mesh position={[0, 0.2, -0.02]}><sphereGeometry args={[0.35, 20, 16]} /><meshStandardMaterial color={teacher ? '#514033' : palette % 2 ? '#26364b' : '#3a2925'} /></mesh>
+      <mesh position={[0, 0.02, 0.292]}><sphereGeometry args={[0.045, 12, 12]} /><meshStandardMaterial color="#ffffff" /></mesh>
+      <mesh position={[0, 0.02, 0.33]}><sphereGeometry args={[0.022, 12, 12]} /><meshStandardMaterial color="#263238" /></mesh>
+      <mesh position={[0.13, 0.02, 0.292]}><sphereGeometry args={[0.045, 12, 12]} /><meshStandardMaterial color="#ffffff" /></mesh>
+      <mesh position={[0.13, 0.02, 0.33]}><sphereGeometry args={[0.022, 12, 12]} /><meshStandardMaterial color="#263238" /></mesh>
+      <group ref={jaw} position={[0.065, -0.14, 0.29]}>
+        <mesh><sphereGeometry args={[0.105, 16, 12]} /><meshStandardMaterial color="#7d3437" /></mesh>
+      </group>
+      <mesh position={[-0.36, -0.02, 0]}><sphereGeometry args={[0.075, 12, 12]} /><meshStandardMaterial color={skin} /></mesh>
+      <mesh position={[0.36, -0.02, 0]}><sphereGeometry args={[0.075, 12, 12]} /><meshStandardMaterial color={skin} /></mesh>
+    </group>
+    {/* shoulder pivots, upper/lower arm segments */}
+    <group ref={leftArm} position={[-0.39, 1.38, 0]}>
+      <mesh position={[0, -0.27, 0]} rotation={[0, 0, -0.12]}><capsuleGeometry args={[0.105, 0.43, 5, 10]} /><meshStandardMaterial color={shirt} /></mesh>
+      <mesh position={[-0.02, -0.55, 0.02]}><sphereGeometry args={[0.11, 12, 12]} /><meshStandardMaterial color={skin} /></mesh>
+    </group>
+    <group ref={rightArm} position={[0.39, 1.38, 0]}>
+      <mesh position={[0, -0.27, 0]} rotation={[0, 0, 0.12]}><capsuleGeometry args={[0.105, 0.43, 5, 10]} /><meshStandardMaterial color={shirt} /></mesh>
+      <mesh position={[0.02, -0.55, 0.02]}><sphereGeometry args={[0.11, 12, 12]} /><meshStandardMaterial color={skin} /></mesh>
+    </group>
+    <group ref={leftLeg} position={[-0.19, 0.78, 0]}>
+      <mesh position={[0, -0.34, 0]}><capsuleGeometry args={[0.13, 0.5, 5, 10]} /><meshStandardMaterial color={teacher ? '#26384d' : '#334155'} /></mesh>
+      <mesh position={[0, -0.68, 0.11]}><boxGeometry args={[0.25, 0.14, 0.42]} /><meshStandardMaterial color="#30343b" /></mesh>
+    </group>
+    <group ref={rightLeg} position={[0.19, 0.78, 0]}>
+      <mesh position={[0, -0.34, 0]}><capsuleGeometry args={[0.13, 0.5, 5, 10]} /><meshStandardMaterial color={teacher ? '#26384d' : '#334155'} /></mesh>
+      <mesh position={[0, -0.68, 0.11]}><boxGeometry args={[0.25, 0.14, 0.42]} /><meshStandardMaterial color="#30343b" /></mesh>
+    </group>
+  </group>
 }
 
-// ============================================
-// MAIN SCENE
-// ============================================
+function Board({ content }: { content?: string }) {
+  return <group position={BOARD_POSITION}>
+    <mesh><planeGeometry args={[5.35, 1.85]} /><meshStandardMaterial color="#174b3c" roughness={0.95} /></mesh>
+    <mesh position={[0, -0.98, 0]}><boxGeometry args={[5.55, 0.12, 0.12]} /><meshStandardMaterial color="#bd8c53" /></mesh>
+    {content ? <Text position={[0, 0, 0.035]} color="#fffdf0" fontSize={0.19} maxWidth={4.95} lineHeight={1.35} textAlign="center" anchorX="center" anchorY="middle">{content.slice(0, 260)}</Text> : <Text position={[0, 0, 0.035]} color="#b9d8c8" fontSize={0.23} anchorX="center" anchorY="middle">SMART CLASSROOM</Text>}
+  </group>
+}
 
-function Scene({
-  plan,
-  playing,
-  currentTime,
-  onTimeUpdate,
-}: {
-  plan: ScenePlan | null
-  playing: boolean
-  currentTime: number
-  onTimeUpdate: (time: number) => void
+function Scene({ plan, playing, currentTime, onTimeUpdate }: {
+  plan: ScenePlan | null; playing: boolean; currentTime: number; onTimeUpdate: (time: number) => void
 }) {
   const elapsed = useRef(currentTime)
   const lastReported = useRef(currentTime)
   const controls = useRef<any>(null)
-
-  useEffect(() => {
-    elapsed.current = currentTime
-    lastReported.current = currentTime
-  }, [currentTime, plan])
-
+  useEffect(() => { elapsed.current = currentTime; lastReported.current = currentTime }, [currentTime, plan])
   useFrame((_, delta) => {
     if (!playing || !plan) return
-
-    elapsed.current = Math.min(
-      elapsed.current + delta,
-      plan.duration
-    )
-
-    if (
-      elapsed.current - lastReported.current >= 0.08 ||
-      elapsed.current >= plan.duration
-    ) {
+    elapsed.current = Math.min(elapsed.current + delta, plan.duration)
+    if (elapsed.current - lastReported.current >= 0.08 || elapsed.current >= plan.duration) {
       lastReported.current = elapsed.current
       onTimeUpdate(elapsed.current)
     }
   })
-
   const time = elapsed.current
-
-  return (
-    <>
-      <color attach="background" args={['#dceaf5']} />
-
-      <fog attach="fog" args={['#dceaf5', 25, 60]} />
-
-      <hemisphereLight
-        args={['#ffffff', '#8796a5', 1.2]}
-      />
-
-      <ambientLight intensity={0.75} />
-
-      <directionalLight
-        position={[-4, 9, 6]}
-        intensity={2.2}
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-far={40}
-        shadow-camera-left={-15}
-        shadow-camera-right={15}
-        shadow-camera-top={15}
-        shadow-camera-bottom={-15}
-      />
-
-      <directionalLight
-        position={[5, 5, -4]}
-        intensity={0.6}
-        color="#c5ddff"
-      />
-
-      <Suspense fallback={null}>
-        <ClassroomAsset />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <TeacherCharacter plan={plan} time={time} />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        {Array.from({ length: 6 }, (_, index) => {
-          const x = (index % 3 - 1) * 2.1
-          const z = 1.5 + Math.floor(index / 3) * 1.35
-          return (
-            <StudentCharacter
-              key={`student-${index + 1}`}
-              plan={plan}
-              time={time}
-              characterId={`student-${index + 1}`}
-              defaultPosition={[x, 0, z]}
-            />
-          )
-        })}
-      </Suspense>
-
-      {plan?.boardContent ? (
-        <group position={[0, 2.25, -3.2]}>
-          <mesh>
-            <planeGeometry args={[3.6, 1.35]} />
-            <meshStandardMaterial color="#123d32" />
-          </mesh>
-          <Text
-            color="white"
-            fontSize={0.16}
-            maxWidth={3.2}
-            lineHeight={1.35}
-            textAlign="center"
-            anchorX="center"
-            anchorY="middle"
-            position={[0, 0, 0.025]}
-          >
-            {plan.boardContent.slice(0, 260)}
-          </Text>
-        </group>
-      ) : null}
-
-      {plan?.objects.map((item, index) => (
-        <EducationalObject
-          key={`${item.type}-${index}`}
-          item={item}
-        />
-      ))}
-
-      <ContactShadows
-        position={[0, -0.025, 0]}
-        opacity={0.35}
-        scale={18}
-        blur={2.5}
-        far={5}
-      />
-
-      <OrbitControls
-        ref={controls}
-        makeDefault
-        target={[0, 1, 0]}
-        minDistance={2}
-        maxDistance={22}
-        maxPolarAngle={Math.PI / 2.05}
-        enableDamping
-        dampingFactor={0.08}
-      />
-
-      <CameraDirector
-        controls={controls}
-        plan={plan}
-        time={time}
-      />
-    </>
-  )
+  const students = useMemo(() => Array.from({ length: 6 }, (_, i) => ({
+    id: \`student-\${i + 1}\`, position: STUDENT_SEATS[i],
+  })), [])
+  return <>
+    <color attach="background" args={['#dcecf3']} />
+    <fog attach="fog" args={['#dcecf3', 18, 34]} />
+    <hemisphereLight args={['#fff8eb', '#8b9a9d', 1.45]} />
+    <ambientLight intensity={0.55} />
+    <directionalLight position={[-5, 9, 5]} intensity={2.1} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+    <pointLight position={[0, 4.8, -2]} intensity={0.55} color="#fff1d2" />
+    <Classroom />
+    <Board content={plan?.boardContent} />
+    <CartoonPerson id="teacher" teacher plan={plan} time={time} position={TEACHER_HOME} />
+    {students.map(s => <CartoonPerson key={s.id} id={s.id} plan={plan} time={time} position={s.position} />)}
+    {plan?.objects.map((o, i) => <mesh key={o.type + i} position={o.position} scale={o.scale ?? 1} castShadow>
+      <icosahedronGeometry args={[0.35, 1]} /><meshStandardMaterial color={o.color ?? '#f5b942'} roughness={0.5} />
+    </mesh>)}
+    <OrbitControls ref={controls} makeDefault target={[0, 1.25, 0]} minDistance={7} maxDistance={18} maxPolarAngle={Math.PI / 2.05} enableDamping dampingFactor={0.08} />
+  </>
 }
 
-// ============================================
-// EXPORTED COMPONENT
-// ============================================
-
-export default function LessonCompanionScene({
-  playing,
-  plan = null,
-  currentTime = 0,
-  onTimeUpdate,
-}: {
-  playing: boolean
-  plan?: ScenePlan | null
-  currentTime?: number
-  onTimeUpdate: (time: number) => void
+export default function LessonCompanionScene({ playing, plan = null, currentTime = 0, onTimeUpdate }: {
+  playing: boolean; plan?: ScenePlan | null; currentTime?: number; onTimeUpdate: (time: number) => void
 }) {
-  return (
-    <div className="h-full w-full overflow-hidden rounded-2xl">
-      <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{
-          position: [0, 4.5, 9],
-          fov: 42,
-        }}
-        gl={{
-          antialias: true,
-          alpha: false,
-          powerPreference: 'high-performance',
-        }}
-      >
-        <Scene
-          playing={playing}
-          plan={plan}
-          currentTime={currentTime}
-          onTimeUpdate={onTimeUpdate}
-        />
-      </Canvas>
-    </div>
-  )
+  return <div className="h-full w-full overflow-hidden rounded-2xl">
+    <Canvas shadows dpr={[1, 1.6]} camera={{ position: [0, 7.5, 12], fov: 42 }} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}>
+      <Suspense fallback={null}><Scene plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate} /></Suspense>
+    </Canvas>
+  </div>
 }
-
-// ============================================
-// PRELOAD MODELS
-// ============================================
-
-useGLTF.preload('/classroom.glb')
-useGLTF.preload('/teacher_joe.glb')
-useGLTF.preload(
-  '/stylized_anime_japanese_high_school_boy_10.glb'
-)
