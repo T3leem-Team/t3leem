@@ -2,6 +2,12 @@ name: Generate Blender classroom GLB assets
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/blender-classroom-assets
+    paths:
+      - tools/blender/generate_lesson_companion_assets.py
+      - .github/workflows/generate-blender-assets.yml
 
 permissions:
   contents: write
