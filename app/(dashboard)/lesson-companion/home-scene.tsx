@@ -99,9 +99,18 @@ function Boy({ plan, time }: { plan: HomeScenePlan | null; time: number }) {
 }
 function Timeline({ plan, playing, currentTime, onTimeUpdate }: {plan:HomeScenePlan|null;playing:boolean;currentTime:number;onTimeUpdate:(t:number)=>void}) {
   const elapsed=useRef(currentTime), reported=useRef(currentTime)
-  useEffect(()=>{elapsed.current=currentTime;reported.current=currentTime},[currentTime,plan])
-  useFrame((_,delta)=>{if(!playing||!plan)return;elapsed.current=Math.min(plan.duration,elapsed.current+delta);if(elapsed.current-reported.current>.08||elapsed.current>=plan.duration){reported.current=elapsed.current;onTimeUpdate(elapsed.current)}})
-  return <Boy plan={plan} time={elapsed.current}/>
+  const [renderTime,setRenderTime]=useState(currentTime)
+  useEffect(()=>{elapsed.current=currentTime;reported.current=currentTime;setRenderTime(currentTime)},[currentTime,plan])
+  useFrame((_,delta)=>{
+    if(!playing||!plan)return
+    elapsed.current=Math.min(plan.duration,elapsed.current+delta)
+    if(elapsed.current-reported.current>.08||elapsed.current>=plan.duration){
+      reported.current=elapsed.current
+      setRenderTime(elapsed.current)
+      onTimeUpdate(elapsed.current)
+    }
+  })
+  return <Boy plan={plan} time={renderTime}/>
 }
 export default function HomeScene({playing,plan,currentTime,onTimeUpdate}:{playing:boolean;plan:HomeScenePlan|null;currentTime:number;onTimeUpdate:(t:number)=>void}) {
   return <div className="h-full w-full overflow-hidden rounded-2xl"><Canvas shadows dpr={[1,1.5]} camera={{position:[0,12,19],fov:43}}><Suspense fallback={null}><color attach="background" args={['#dcecf4']}/><hemisphereLight args={['#fff8eb','#89989b',1.4]}/><ambientLight intensity={.55}/><directionalLight position={[-7,12,8]} intensity={2.1} castShadow/><RoomShell/><Timeline plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate}/><OrbitControls makeDefault target={[0,1,0]} minDistance={9} maxDistance={29} maxPolarAngle={Math.PI/2.05}/></Suspense></Canvas></div>
