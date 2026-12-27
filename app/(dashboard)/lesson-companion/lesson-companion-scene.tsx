@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, Text } from '@react-three/drei'
+import { BlenderClassroom, BlenderAssetBoundary } from './blender-classroom'
 import * as THREE from 'three'
 
 type Position = [number, number, number]
@@ -245,7 +246,11 @@ export default function LessonCompanionScene({ playing, plan = null, currentTime
 }) {
   return <div className="h-full w-full overflow-hidden rounded-2xl">
     <Canvas shadows dpr={[1, 1.6]} camera={{ position: [0, 7.5, 12], fov: 42 }} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}>
-      <Suspense fallback={null}><Scene plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate} /></Suspense>
+      <BlenderAssetBoundary fallback={<Scene plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate} />}>
+        <Suspense fallback={<Scene plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate} />}>
+          <BlenderClassroom plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate} />
+        </Suspense>
+      </BlenderAssetBoundary>
     </Canvas>
   </div>
 }
