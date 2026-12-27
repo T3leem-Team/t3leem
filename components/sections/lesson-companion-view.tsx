@@ -41,6 +41,8 @@ function formatTime(value: number) {
 
 export function LessonCompanionView() {
   const [summary, setSummary] = useState('')
+  const [boardContent, setBoardContent] = useState('')
+  const [instructions, setInstructions] = useState('')
   const [playing, setPlaying] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [sceneKey, setSceneKey] = useState(0)
@@ -112,6 +114,8 @@ export function LessonCompanionView() {
         },
         body: JSON.stringify({
           prompt: summary.trim(),
+          boardContent: boardContent.trim(),
+          instructions: instructions.trim(),
         }),
       })
 
@@ -315,6 +319,33 @@ export function LessonCompanionView() {
 
         <div className="mt-2 text-left text-xs text-slate-400">
           {summary.length} / 3000
+        </div>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-2 block text-sm font-bold text-slate-700">محتوى السبورة</label>
+            <textarea
+              value={boardContent}
+              onChange={(event) => setBoardContent(event.target.value)}
+              rows={4}
+              maxLength={500}
+              disabled={generating}
+              placeholder="اكتب العنوان والنقاط التي تريد ظهورها على السبورة..."
+              className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-sm leading-7 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-bold text-slate-700">تعليمات المعلم والطلاب</label>
+            <textarea
+              value={instructions}
+              onChange={(event) => setInstructions(event.target.value)}
+              rows={4}
+              maxLength={1000}
+              disabled={generating}
+              placeholder="مثال: يشرح المعلم، يستمع الطلاب، يرفع أحدهم يده ثم يجيب..."
+              className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-sm leading-7 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+            />
+          </div>
         </div>
 
         {error && (
