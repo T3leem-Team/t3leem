@@ -180,8 +180,8 @@ export function LessonCompanionView() {
 
             <p className="text-xs text-slate-500">
               {scenePlan
-                ? `بيئة: ${scenePlan.environment} · ${scenePlan.characters.length} شخصية · ${scenePlan.objects.length} عنصر`
-                : 'اكتب فكرة الدرس لإنشاء مشهد ثلاثي الأبعاد'}
+                ? homePlan ? 'المنزل · ولد واحد · غرفة نوم وحمام ومطبخ' : `الفصل · ${classroomPlan?.characters.length ?? 0} شخصيات · ${classroomPlan?.objects.length ?? 0} عنصر`
+                : 'اكتب فكرة الفيديو لإنشاء مشهد ثلاثي الأبعاد'}
             </p>
           </div>
 
