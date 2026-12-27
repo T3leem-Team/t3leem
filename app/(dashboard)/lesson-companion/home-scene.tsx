@@ -49,49 +49,103 @@ function RoomShell() {
 }
 function Boy({ plan, time }: { plan: HomeScenePlan | null; time: number }) {
   const root=useRef<THREE.Group>(null), head=useRef<THREE.Group>(null), armL=useRef<THREE.Group>(null), armR=useRef<THREE.Group>(null), legL=useRef<THREE.Group>(null), legR=useRef<THREE.Group>(null), jaw=useRef<THREE.Group>(null)
+  const skin='#e8b18a', hair='#493126', shirt='#2878b8', shirtDark='#185b91', trousers='#294d7d', shoe='#f7f3e9'
   useFrame(({clock})=>{
     if(!root.current) return
     const actions=[...(plan?.character.actions??[])].sort((a,b)=>a.start-b.start)
     let pos=new THREE.Vector3(...(plan?.character.position??[-9.3,0,-1.4] as Vec3)), walk=0, facing=0, sleeping=false, brushing=false, washing=false, eating=false, waking=0
     for(const a of actions){
       const p=THREE.MathUtils.clamp((time-a.start)/Math.max(a.duration,.01),0,1)
-      if(a.type==='walk' && a.targetPosition && time>=a.start){const from=new THREE.Vector3(...(plan?.character.position??[-9.3,0,-1.4] as Vec3)); for(const prev of actions){if(prev===a||prev.start>=a.start)break;if(prev.type==='walk'&&prev.targetPosition&&time>=prev.start+prev.duration)from.set(...prev.targetPosition)}; const to=new THREE.Vector3(...a.targetPosition);const dx=to.x-from.x,dz=to.z-from.z;if(Math.hypot(dx,dz)>.05)facing=Math.atan2(dx,dz);pos.copy(from.lerp(to,p));walk=time<a.start+a.duration?Math.sin(p*Math.PI*8):0}
+      if(a.type==='walk' && a.targetPosition && time>=a.start){
+        const from=new THREE.Vector3(...(plan?.character.position??[-9.3,0,-1.4] as Vec3))
+        for(const prev of actions){if(prev===a||prev.start>=a.start)break;if(prev.type==='walk'&&prev.targetPosition&&time>=prev.start+prev.duration)from.set(...prev.targetPosition)}
+        const to=new THREE.Vector3(...a.targetPosition), dx=to.x-from.x, dz=to.z-from.z
+        if(Math.hypot(dx,dz)>.05)facing=Math.atan2(dx,dz)
+        pos.copy(from.lerp(to,p)); walk=time<a.start+a.duration?Math.sin(p*Math.PI*8):0
+      }
       if(a.type==='sleep'&&time>=a.start&&time<a.start+a.duration)sleeping=true
       if(a.type==='wake'&&time>=a.start&&time<a.start+a.duration)waking=Math.sin(p*Math.PI)
       if(a.type==='brush_teeth'&&time>=a.start&&time<a.start+a.duration)brushing=true
       if(a.type==='wash_face'&&time>=a.start&&time<a.start+a.duration)washing=true
       if(a.type==='eat'&&time>=a.start&&time<a.start+a.duration)eating=true
     }
-    root.current.position.set(pos.x,sleeping?1.18:pos.y,pos.z); root.current.rotation.set(0,sleeping?0:facing,sleeping?Math.PI/2:0)
+    root.current.position.set(pos.x,sleeping?1.12:pos.y,pos.z)
+    root.current.rotation.set(0,sleeping?0:facing,sleeping?Math.PI/2:0)
     const t=clock.elapsedTime
-    if(head.current){head.current.rotation.x=sleeping?-.65:washing?-.38:waking*.15+Math.sin(t*1.5)*.018;head.current.rotation.z=sleeping?-.12:0}
-    if(armL.current)armL.current.rotation.x=brushing?-1.5:washing?-1.1:eating?-1.0:walk?Math.sin(t*8)*.45:0.05
-    if(armR.current)armR.current.rotation.x=brushing?-1.4:washing?-1.2:eating?-1.25:walk?Math.sin(t*8+Math.PI)*.45:0.05
-    if(legL.current)legL.current.rotation.x=sleeping?-.8:walk?Math.sin(t*8)*.55:0
-    if(legR.current)legR.current.rotation.x=sleeping?-.8:walk?Math.sin(t*8+Math.PI)*.55:0
-    if(jaw.current)jaw.current.rotation.x=eating?Math.abs(Math.sin(t*5))*.22:0
+    if(head.current){head.current.rotation.x=sleeping?-.62:washing?-.42:waking*.13+Math.sin(t*1.5)*.018;head.current.rotation.z=sleeping?-.1:0}
+    if(armL.current)armL.current.rotation.x=brushing?-1.65:washing?-1.2:eating?-1.05:walk?Math.sin(t*8)*.42:.02
+    if(armR.current)armR.current.rotation.x=brushing?-1.55:washing?-1.25:eating?-1.2:walk?Math.sin(t*8+Math.PI)*.42:.02
+    if(armL.current)armL.current.rotation.z=brushing?-.3:washing?-.18:0.08
+    if(armR.current)armR.current.rotation.z=brushing?.3:washing?.18:-.08
+    if(legL.current)legL.current.rotation.x=sleeping?-.78:walk?Math.sin(t*8)*.58:0
+    if(legR.current)legR.current.rotation.x=sleeping?-.78:walk?Math.sin(t*8+Math.PI)*.58:0
+    if(jaw.current)jaw.current.scale.y=eating?.7+Math.abs(Math.sin(t*5))*.8:1
   })
-  return <group ref={root} position={[-8.2,0,1.2]}>
-    {/* blue jeans */}
-    <group ref={legL} position={[-.17,.78,0]}><mesh position={[0,-.30,0]}><capsuleGeometry args={[.14,.55,5,10]}/><meshStandardMaterial color="#315b91"/></mesh><mesh position={[0,-.65,.13]}><boxGeometry args={[.27,.14,.42]}/><meshStandardMaterial color="#f7f7f4"/></mesh></group>
-    <group ref={legR} position={[.17,.78,0]}><mesh position={[0,-.30,0]}><capsuleGeometry args={[.14,.55,5,10]}/><meshStandardMaterial color="#315b91"/></mesh><mesh position={[0,-.65,.13]}><boxGeometry args={[.27,.14,.42]}/><meshStandardMaterial color="#f7f7f4"/></mesh></group>
-    <mesh position={[0,1.12,0]}><capsuleGeometry args={[.36,.68,6,12]}/><meshStandardMaterial color="#f4f1e9"/></mesh>
-    <mesh position={[0,1.12,.02]}><boxGeometry args={[.18,.48,.04]}/><meshStandardMaterial color="#3976a8"/></mesh>
-    <group ref={head} position={[0,1.95,0]}>
-      <mesh castShadow><sphereGeometry args={[.43,32,24]}/><meshStandardMaterial color="#e9b58f"/></mesh>
-      <mesh position={[0,.2,-.05]}><sphereGeometry args={[.42,24,18]}/><meshStandardMaterial color="#39271f" roughness={.9}/></mesh>
-      <mesh position={[-.16,.08,.36]}><sphereGeometry args={[.075,16,12]}/><meshStandardMaterial color="white"/></mesh>
-      <mesh position={[.16,.08,.36]}><sphereGeometry args={[.075,16,12]}/><meshStandardMaterial color="white"/></mesh>
-      <mesh position={[-.16,.08,.425]}><sphereGeometry args={[.037,12,10]}/><meshStandardMaterial color="#35261f"/></mesh>
-      <mesh position={[.16,.08,.425]}><sphereGeometry args={[.037,12,10]}/><meshStandardMaterial color="#35261f"/></mesh>
-      <mesh position={[0,-.04,.4]}><sphereGeometry args={[.055,12,10]}/><meshStandardMaterial color="#d58f72"/></mesh>
-      <group ref={jaw} position={[0,-.17,.37]}><mesh><sphereGeometry args={[.09,16,12]}/><meshStandardMaterial color="#8c3940"/></mesh></group>
-      <mesh position={[-.43,-.03,0]}><sphereGeometry args={[.09,12,10]}/><meshStandardMaterial color="#e9b58f"/></mesh>
-      <mesh position={[.43,-.03,0]}><sphereGeometry args={[.09,12,10]}/><meshStandardMaterial color="#e9b58f"/></mesh>
+  const orb=(position:Vec3,scale:Vec3,color:string)=> <mesh position={position} scale={scale} castShadow><sphereGeometry args={[1,24,18]}/><meshStandardMaterial color={color} roughness={.72}/></mesh>
+  return <group ref={root} position={[-9.3,0,-1.4]}>
+    {/* Rounded trainers and articulated legs */}
+    <group ref={legL} position={[-.19,.78,0]}>
+      <mesh position={[0,-.31,0]}><capsuleGeometry args={[.145,.53,7,14]}/><meshStandardMaterial color={trousers}/></mesh>
+      {orb([0,-.63,.13],[.18,.105,.29],shoe)}
+      <mesh position={[0,-.69,.2]}><boxGeometry args={[.22,.035,.22]}/><meshStandardMaterial color='#d8e1e7'/></mesh>
     </group>
-    <group ref={armL} position={[-.39,1.42,0]}><mesh position={[0,-.28,0]}><capsuleGeometry args={[.11,.48,5,10]}/><meshStandardMaterial color="#f4f1e9"/></mesh><mesh position={[0,-.56,.02]}><sphereGeometry args={[.11,12,10]}/><meshStandardMaterial color="#e9b58f"/></mesh></group>
-    <group ref={armR} position={[.39,1.42,0]}><mesh position={[0,-.28,0]}><capsuleGeometry args={[.11,.48,5,10]}/><meshStandardMaterial color="#f4f1e9"/></mesh><mesh position={[0,-.56,.02]}><sphereGeometry args={[.11,12,10]}/><meshStandardMaterial color="#e9b58f"/></mesh></group>
-
+    <group ref={legR} position={[.19,.78,0]}>
+      <mesh position={[0,-.31,0]}><capsuleGeometry args={[.145,.53,7,14]}/><meshStandardMaterial color={trousers}/></mesh>
+      {orb([0,-.63,.13],[.18,.105,.29],shoe)}
+      <mesh position={[0,-.69,.2]}><boxGeometry args={[.22,.035,.22]}/><meshStandardMaterial color='#d8e1e7'/></mesh>
+    </group>
+    {/* Child-sized hoodie torso */}
+    <mesh position={[0,1.18,0]} castShadow><capsuleGeometry args={[.39,.66,8,18]}/><meshStandardMaterial color={shirt} roughness={.82}/></mesh>
+    <mesh position={[0,1.52,.025]}><torusGeometry args={[.19,.035,10,24]}/><meshStandardMaterial color={shirtDark}/></mesh>
+    <mesh position={[0,1.12,.355]}><boxGeometry args={[.075,.3,.025]}/><meshStandardMaterial color='#d7e9f4'/></mesh>
+    <mesh position={[-.13,.96,.33]}><sphereGeometry args={[.045,12,10]}/><meshStandardMaterial color='#f3cf68'/></mesh>
+    <mesh position={[.13,.96,.33]}><sphereGeometry args={[.045,12,10]}/><meshStandardMaterial color='#f3cf68'/></mesh>
+    {/* Neck */}
+    <mesh position={[0,1.67,0]}><cylinderGeometry args={[.13,.15,.22,20]}/><meshStandardMaterial color={skin}/></mesh>
+    {/* Face, hair and expressions */}
+    <group ref={head} position={[0,2.04,.015]}>
+      {orb([0,0,0],[.43,.48,.39],skin)}
+      {orb([-.43,-.035,0],[.09,.13,.1],skin)}
+      {orb([.43,-.035,0],[.09,.13,.1],skin)}
+      {/* swept hair cap and separate soft locks */}
+      {orb([0,.29,-.045],[.43,.25,.39],hair)}
+      {orb([-.27,.18,.22],[.18,.18,.2],hair)}
+      {orb([-.08,.31,.29],[.19,.17,.15],hair)}
+      {orb([.13,.28,.28],[.17,.15,.14],hair)}
+      {orb([.31,.18,.2],[.14,.16,.16],hair)}
+      {/* ears */}
+      {orb([-.425,-.04,.005],[.07,.105,.075],'#d99776')}
+      {orb([.425,-.04,.005],[.07,.105,.075],'#d99776')}
+      {/* eyes with irises and highlights */}
+      {orb([-.16,.035,.345],[.092,.112,.045],'#fffdf8')}
+      {orb([.16,.035,.345],[.092,.112,.045],'#fffdf8')}
+      {orb([-.145,.025,.385],[.047,.065,.025],'#65422e')}
+      {orb([.175,.025,.385],[.047,.065,.025],'#65422e')}
+      {orb([-.132,.045,.405],[.018,.025,.012],'#20252b')}
+      {orb([.188,.045,.405],[.018,.025,.012],'#20252b')}
+      {orb([-.16,.085,.408],[.022,.022,.012],'#ffffff')}
+      {orb([.16,.085,.408],[.022,.022,.012],'#ffffff')}
+      {/* eyebrows, nose and smile */}
+      <mesh position={[-.16,.17,.35]} rotation={[0,0,-.12]}><capsuleGeometry args={[.022,.11,4,8]}/><meshStandardMaterial color={hair}/></mesh>
+      <mesh position={[.16,.17,.35]} rotation={[0,0,.12]}><capsuleGeometry args={[.022,.11,4,8]}/><meshStandardMaterial color={hair}/></mesh>
+      {orb([0,-.07,.405],[.055,.045,.05],'#d99575')}
+      <group ref={jaw} position={[0,-.205,.355]}>
+        <mesh><sphereGeometry args={[.085,16,12]}/><meshStandardMaterial color='#963f48'/></mesh>
+      </group>
+      {orb([-.27,-.13,.3],[.075,.04,.018],'#e99583')}
+      {orb([.27,-.13,.3],[.075,.04,.018],'#e99583')}
+    </group>
+    {/* Sleeves, elbows and hands */}
+    <group ref={armL} position={[-.39,1.43,0]}>
+      <mesh position={[0,-.25,0]}><capsuleGeometry args={[.12,.42,7,12]}/><meshStandardMaterial color={shirt}/></mesh>
+      <mesh position={[0,-.49,.015]}><sphereGeometry args={[.105,16,12]}/><meshStandardMaterial color={skin}/></mesh>
+      {orb([-.035,-.53,.09],[.035,.065,.035],skin)}
+    </group>
+    <group ref={armR} position={[.39,1.43,0]}>
+      <mesh position={[0,-.25,0]}><capsuleGeometry args={[.12,.42,7,12]}/><meshStandardMaterial color={shirt}/></mesh>
+      <mesh position={[0,-.49,.015]}><sphereGeometry args={[.105,16,12]}/><meshStandardMaterial color={skin}/></mesh>
+      {orb([.035,-.53,.09],[.035,.065,.035],skin)}
+    </group>
   </group>
 }
 function Timeline({ plan, playing, currentTime, onTimeUpdate }: {plan:HomeScenePlan|null;playing:boolean;currentTime:number;onTimeUpdate:(t:number)=>void}) {
