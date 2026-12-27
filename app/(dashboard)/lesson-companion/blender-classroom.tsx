@@ -3,8 +3,7 @@
 import { Component, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Text, useAnimations, useGLTF } from '@react-three/drei'
-import { SkeletonUtils } from 'three-stdlib'
+import { Clone, OrbitControls, Text, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ScenePlan } from './lesson-companion-scene'
 
@@ -65,12 +64,11 @@ function RiggedCharacter({
 }) {
   const root = useRef<THREE.Group>(null)
   const gltf = useGLTF(modelPath)
-  const model = useMemo(() => SkeletonUtils.clone(gltf.scene) as THREE.Group, [gltf.scene])
   const { actions, names } = useAnimations(gltf.animations, root)
   const character = plan?.characters.find((item) => item.id === id)
+  const selected = activeAnimation(plan, id, time).toLowerCase().replaceAll('-', '_')
 
   useEffect(() => {
-    const selected = activeAnimation(plan, id, time).toLowerCase().replaceAll('-', '_')
     const aliases: Record<string, string[]> = {
       talk: ['talk', 'speaking', 'speak'],
       raise_hand: ['raise_hand', 'raisehand', 'hand_raise'],
@@ -89,7 +87,7 @@ function RiggedCharacter({
     Object.values(actions).forEach((action) => action?.fadeOut(0.15))
     next.reset().fadeIn(0.15).play()
     return () => { next.fadeOut(0.12) }
-  }, [actions, id, names, plan, time])
+  }, [actions, id, names, selected])
 
   useFrame(() => {
     if (!root.current) return
@@ -110,7 +108,7 @@ function RiggedCharacter({
     }
   })
 
-  return <group ref={root}><primitive object={model} /></group>
+  return <group ref={root}><Clone object={gltf.scene} /></group>
 }
 
 function BlenderRoom() {
@@ -149,11 +147,7 @@ export function BlenderClassroom({ plan, playing, currentTime, onTimeUpdate }: P
         return <RiggedCharacter key={id} id={id} modelPath={`/models/lesson-companion/${id}.glb`} position={position} plan={plan} time={elapsed.current} />
       })}
       {plan?.boardContent && <Text position={BOARD_POSITION} color="#fffdf0" fontSize={0.2} maxWidth={4.8} textAlign="center" anchorX="center" anchorY="middle">{plan.boardContent.slice(0, 260)}</Text>}
-      <OrbitControlsPlaceholder />
+      <OrbitControls makeDefault target={[0, 1.25, 0]} minDistance={7} maxDistance={18} maxPolarAngle={Math.PI / 2.05} enableDamping dampingFactor={0.08} />
     </>
   )
-}
-
-function OrbitControlsPlaceholder() {
-  return null
 }
