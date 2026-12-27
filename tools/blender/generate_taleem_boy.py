@@ -117,3 +117,5 @@ out=os.environ.get('GLB_OUT','public/models/taleem-boy.glb')
 os.makedirs(os.path.dirname(out),exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_animations=True, export_skins=True, export_morph=True, export_materials='EXPORT', export_yup=True)
 print('Exported',out)
+
+# Build revision: ensure generated binary is force-added by the workflow.
