@@ -1,6 +1,6 @@
 'use client'
 
-import { Component, useEffect, useMemo, useRef } from 'react'
+import { Component, useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Clone, OrbitControls, Text, useAnimations, useGLTF } from '@react-three/drei'
