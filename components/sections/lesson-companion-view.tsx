@@ -4,6 +4,7 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import type { ScenePlan } from '@/app/(dashboard)/lesson-companion/lesson-companion-scene'
+import type { HomeScenePlan } from '@/app/(dashboard)/lesson-companion/home-scene'
 import {
   BookOpen,
   Play,
@@ -18,6 +19,8 @@ import {
   AlertCircle,
   SkipBack,
 } from 'lucide-react'
+
+const HomeScene = dynamic(() => import('@/app/(dashboard)/lesson-companion/home-scene'), { ssr: false })
 
 const LessonCompanionScene = dynamic(
   () => import('@/app/(dashboard)/lesson-companion/lesson-companion-scene'),
@@ -40,19 +43,22 @@ function formatTime(value: number) {
 }
 
 export function LessonCompanionView() {
+  const [mode, setMode] = useState<'home' | 'classroom'>('home')
   const [summary, setSummary] = useState('')
   const [boardContent, setBoardContent] = useState('')
   const [instructions, setInstructions] = useState('')
   const [playing, setPlaying] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [sceneKey, setSceneKey] = useState(0)
-  const [scenePlan, setScenePlan] = useState<ScenePlan | null>(null)
+  const [scenePlan, setScenePlan] = useState<ScenePlan | HomeScenePlan | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
   const [generated, setGenerated] = useState(false)
 
   const duration = scenePlan?.duration ?? 0
+  const homePlan = scenePlan?.environment === 'home' ? scenePlan as HomeScenePlan : null
+  const classroomPlan = scenePlan?.environment === 'classroom' ? scenePlan as ScenePlan : null
 
   useEffect(() => {
     if (duration > 0 && currentTime >= duration) {
@@ -107,7 +113,7 @@ export function LessonCompanionView() {
     setPlaying(false)
 
     try {
-      const response = await fetch('/api/lesson-companion/generate', {
+      const response = await fetch(mode === 'home' ? '/api/lesson-companion/generate-home' : '/api/lesson-companion/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -174,8 +180,8 @@ export function LessonCompanionView() {
 
             <p className="text-xs text-slate-500">
               {scenePlan
-                ? `بيئة: ${scenePlan.environment} · ${scenePlan.characters.length} شخصية · ${scenePlan.objects.length} عنصر`
-                : 'اكتب فكرة الدرس لإنشاء مشهد ثلاثي الأبعاد'}
+                ? homePlan ? 'المنزل · ولد واحد · غرفة نوم وحمام ومطبخ' : `الفصل · ${classroomPlan?.characters.length ?? 0} شخصيات · ${classroomPlan?.objects.length ?? 0} عنصر`
+                : 'اكتب فكرة الفيديو لإنشاء مشهد ثلاثي الأبعاد'}
             </p>
           </div>
 
@@ -200,13 +206,7 @@ export function LessonCompanionView() {
               : 'h-[480px] md:h-[600px]'
           }`}
         >
-          <LessonCompanionScene
-            key={sceneKey}
-            playing={playing}
-            plan={scenePlan}
-            currentTime={currentTime}
-            onTimeUpdate={handleTimeUpdate}
-          />
+          {homePlan ? <HomeScene key={sceneKey} playing={playing} plan={homePlan} currentTime={currentTime} onTimeUpdate={handleTimeUpdate} /> : <LessonCompanionScene key={sceneKey} playing={playing} plan={classroomPlan} currentTime={currentTime} onTimeUpdate={handleTimeUpdate} />}
 
           <div className="pointer-events-none absolute bottom-4 right-4 left-4 flex flex-wrap items-center justify-between gap-3">
             <div className="rounded-xl border border-white/60 bg-white/90 px-4 py-2 text-xs font-semibold text-slate-700 shadow-lg backdrop-blur">
@@ -291,16 +291,19 @@ export function LessonCompanionView() {
       </section>
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
+        <div className="mb-5 flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setMode('home'); setScenePlan(null); setPlaying(false); setCurrentTime(0); setError('') }} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${mode === 'home' ? 'bg-amber-500 text-white' : 'border border-slate-300 text-slate-600'}`}>🏠 بيئة المنزل</button>
+          <button type="button" onClick={() => { setMode('classroom'); setScenePlan(null); setPlaying(false); setCurrentTime(0); setError('') }} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${mode === 'classroom' ? 'bg-blue-600 text-white' : 'border border-slate-300 text-slate-600'}`}>🏫 بيئة الفصل</button>
+        </div>
         <div className="mb-3 flex items-center gap-2">
           <Sparkles size={20} className="text-blue-600" />
           <h2 className="text-lg font-bold text-slate-800">
-            إنشاء مشهد بالذكاء الاصطناعي
+            {mode === 'home' ? 'إنشاء فيديو داخل المنزل' : 'إنشاء مشهد داخل الفصل'}
           </h2>
         </div>
 
         <p className="mb-4 text-sm leading-7 text-slate-500">
-          اكتب فكرة الدرس أو الحدث الذي تريد عرضه. سيختار Gemini البيئة
-          والشخصيات والعناصر المناسبة، ثم ينشئ تسلسل الحركة.
+          {mode === 'home' ? 'اكتب ما تريد أن يفعله الولد داخل المنزل. سيحركه الذكاء الاصطناعي بين غرفة النوم والحمام والمطبخ.' : 'اكتب فكرة الدرس وسيحوّلها Gemini إلى مشهد تفاعلي داخل الفصل.'}
         </p>
 
         <textarea
@@ -313,7 +316,7 @@ export function LessonCompanionView() {
           rows={5}
           maxLength={3000}
           disabled={generating}
-          placeholder="مثال: أنشئ مشهداً في الفضاء يظهر فيه رائد فضاء يقترب من كوكب، ثم يستكشف سطحه ويجمع عينات من الصخور..."
+          placeholder={mode === "home" ? "مثال: الولد ينام، يرن المنبه، يستيقظ، يذهب للحمام ويغسل أسنانه ووجهه، ثم يتناول الإفطار." : "مثال: أنشئ مشهداً في الفصل يشرح فيه المعلم دورة الماء..."}
           className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-base leading-8 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
         />
 
@@ -321,7 +324,7 @@ export function LessonCompanionView() {
           {summary.length} / 3000
         </div>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {mode === 'classroom' && <div className="mt-5 grid gap-4 md:grid-cols-2">
           <div>
             <label className="mb-2 block text-sm font-bold text-slate-700">محتوى السبورة</label>
             <textarea
@@ -346,7 +349,7 @@ export function LessonCompanionView() {
               className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-sm leading-7 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
             />
           </div>
-        </div>
+        </div>}
 
         {error && (
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-700">
@@ -364,7 +367,7 @@ export function LessonCompanionView() {
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-400">
-            البيئات والشخصيات والعناصر يحددها Gemini وفق وصف الدرس، ضمن العناصر المدعومة في المحرك.
+            {mode === 'home' ? 'شخصية ولد واحدة ثابتة داخل منزل بثلاث غرف.' : 'الشخصيات والعناصر يحددها Gemini وفق وصف الدرس.'}
           </p>
 
           <button
@@ -376,12 +379,12 @@ export function LessonCompanionView() {
             {generating ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                Gemini ينشئ المشهد...
+                Gemini ينشئ الفيديو...
               </>
             ) : (
               <>
                 <Sparkles size={18} />
-                إنشاء المشهد
+                {mode === 'home' ? 'إنشاء الفيديو' : 'إنشاء المشهد'}
               </>
             )}
           </button>

@@ -1,0 +1,33 @@
+name: Build T3leem Boy GLB
+on:
+  push:
+    branches: [feature/home-video-studio]
+    paths:
+      - 'tools/blender/**'
+      - '.github/workflows/build-boy-glb.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/home-video-studio
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate GLB
+        run: blender --background --python tools/blender/generate_taleem_boy.py
+      - name: Verify and commit generated model
+        run: |
+          test -s public/models/taleem-boy.glb
+          ls -lh public/models/taleem-boy.glb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f public/models/taleem-boy.glb
+          git commit -m "build(assets): generate rigged T3leem boy GLB" || echo "GLB already up to date"
+          git push origin HEAD:feature/home-video-studio
