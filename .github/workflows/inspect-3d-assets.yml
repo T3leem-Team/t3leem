@@ -1,0 +1,36 @@
+name: Inspect T3leem 3D assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/blender/inspect_assets.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
+      - name: Inspect models and rigs
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          set -e
+          blender --background --python tools/blender/inspect_assets.py
+          test -s asset-inspection.json
+      - name: Commit inspection report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add asset-inspection.json
+          git commit -m "chore(assets): report available 3D rigs and animations" || true
+          git push origin main
