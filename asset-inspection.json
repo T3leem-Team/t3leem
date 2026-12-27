@@ -1,0 +1,372 @@
+[
+  {
+    "asset": "public/stylized_anime_japanese_high_school_boy_10.glb",
+    "objects": 5,
+    "meshes": [
+      {
+        "name": "Object_4",
+        "vertices": 26186,
+        "materials": [
+          "Material_0.003"
+        ]
+      }
+    ],
+    "armatures": [],
+    "actions": [],
+    "camera_count": 0
+  },
+  {
+    "asset": "public/teacher_joe.glb",
+    "objects": 38,
+    "meshes": [
+      {
+        "name": "Object_6",
+        "vertices": 4,
+        "materials": [
+          "material"
+        ]
+      },
+      {
+        "name": "Object_10",
+        "vertices": 120,
+        "materials": [
+          "material_1"
+        ]
+      },
+      {
+        "name": "Object_13",
+        "vertices": 120,
+        "materials": [
+          "material_2"
+        ]
+      },
+      {
+        "name": "Object_16",
+        "vertices": 2162,
+        "materials": [
+          "material_3"
+        ]
+      },
+      {
+        "name": "Object_19",
+        "vertices": 84,
+        "materials": [
+          "material_4"
+        ]
+      },
+      {
+        "name": "Object_22",
+        "vertices": 922,
+        "materials": [
+          "material_5"
+        ]
+      },
+      {
+        "name": "Object_25",
+        "vertices": 2401,
+        "materials": [
+          "material_6"
+        ]
+      },
+      {
+        "name": "Object_28",
+        "vertices": 1150,
+        "materials": [
+          "material_7"
+        ]
+      },
+      {
+        "name": "Object_31",
+        "vertices": 2530,
+        "materials": [
+          "material_8"
+        ]
+      },
+      {
+        "name": "Object_34",
+        "vertices": 1962,
+        "materials": [
+          "material_9"
+        ]
+      },
+      {
+        "name": "Object_37",
+        "vertices": 606,
+        "materials": [
+          "material_10"
+        ]
+      }
+    ],
+    "armatures": [],
+    "actions": [],
+    "camera_count": 0
+  },
+  {
+    "asset": "public/classroom.glb",
+    "objects": 77,
+    "meshes": [
+      {
+        "name": "blackboard_details_0",
+        "vertices": 54,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "chair_tables_0",
+        "vertices": 11392,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "clock_details_0",
+        "vertices": 368,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "shelf.001_details_0",
+        "vertices": 3901,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "windows_details_0",
+        "vertices": 930,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "table2_tables_0",
+        "vertices": 10080,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "table_tables_0",
+        "vertices": 1696,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "curtains_details_0",
+        "vertices": 1704,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "fronkDesk_tables_0",
+        "vertices": 176,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "board1_details_0",
+        "vertices": 56,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "wires_details_0",
+        "vertices": 261,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "glow_details_0",
+        "vertices": 4,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "screen_details_0",
+        "vertices": 352,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "door_details_0",
+        "vertices": 386,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "hallWindows_details_0",
+        "vertices": 266,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "boards3_details_0",
+        "vertices": 48,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "board2_details_0",
+        "vertices": 56,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "lights_details_0",
+        "vertices": 3000,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "walls_walls_0",
+        "vertices": 775,
+        "materials": [
+          "walls"
+        ]
+      },
+      {
+        "name": "outlet_details_0",
+        "vertices": 242,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "backShelve_details_0",
+        "vertices": 1062,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "locker2_details_0",
+        "vertices": 3444,
+        "materials": [
+          "details"
+        ]
+      },
+      {
+        "name": "fronkDesk.001_tables_0",
+        "vertices": 112,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "table.001_tables_0",
+        "vertices": 2912,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "chair.001_tables_0",
+        "vertices": 3392,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "chair.002_tables_0",
+        "vertices": 3200,
+        "materials": [
+          "tables"
+        ]
+      },
+      {
+        "name": "walls.001_walls_0",
+        "vertices": 40,
+        "materials": [
+          "walls"
+        ]
+      },
+      {
+        "name": "walls.003_walls_0",
+        "vertices": 16,
+        "materials": [
+          "walls"
+        ]
+      },
+      {
+        "name": "walls.004_walls_0",
+        "vertices": 48,
+        "materials": [
+          "walls"
+        ]
+      },
+      {
+        "name": "walls.005_walls_0",
+        "vertices": 64,
+        "materials": [
+          "walls"
+        ]
+      },
+      {
+        "name": "light_rays_effects_0",
+        "vertices": 128,
+        "materials": [
+          "effects"
+        ]
+      },
+      {
+        "name": "dust_effects_0",
+        "vertices": 3200,
+        "materials": [
+          "effects"
+        ]
+      },
+      {
+        "name": "board1.001_posters_0",
+        "vertices": 4,
+        "materials": [
+          "posters"
+        ]
+      },
+      {
+        "name": "board2.001_posters_0",
+        "vertices": 4,
+        "materials": [
+          "posters"
+        ]
+      },
+      {
+        "name": "boards3.001_posters_0",
+        "vertices": 12,
+        "materials": [
+          "posters"
+        ]
+      },
+      {
+        "name": "blackboard.001_posters_0",
+        "vertices": 4,
+        "materials": [
+          "posters"
+        ]
+      },
+      {
+        "name": "projector_details_0",
+        "vertices": 40,
+        "materials": [
+          "details"
+        ]
+      }
+    ],
+    "armatures": [],
+    "actions": [],
+    "camera_count": 0
+  }
+]
