@@ -33,4 +33,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add asset-inspection.json
           git commit -m "chore(assets): report available 3D rigs and animations" || true
-          git push origin main
+          git pull --rebase origin main
+          git push origin HEAD:main
