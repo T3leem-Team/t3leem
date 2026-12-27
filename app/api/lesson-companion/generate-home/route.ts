@@ -9,14 +9,14 @@ type Action = { type: typeof actions[number]; start: number; duration: number; t
 type Plan = { title: string; duration: number; environment: 'home'; character: { id: 'boy'; position: Vec3; actions: Action[] }; objects: { type: string; position: Vec3 }[] }
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))
 function isRecord(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null&&!Array.isArray(v)}
-function position(v:unknown,fallback:Vec3):Vec3{if(!Array.isArray(v)||v.length!==3)return fallback;return v.map((n,i)=>typeof n==='number'&&Number.isFinite(n)?clamp(n,-11,11):fallback[i]) as Vec3}
+function position(v:unknown,fallback:Vec3):Vec3{if(!Array.isArray(v)||v.length!==3)return fallback;const x=typeof v[0]==='number'&&Number.isFinite(v[0])?clamp(v[0],-11,11):fallback[0];const z=typeof v[2]==='number'&&Number.isFinite(v[2])?clamp(v[2],-4,4):fallback[2];return [x,0,z]}
 function normalize(v:unknown):Plan|null{
  if(!isRecord(v))return null
  const duration=clamp(typeof v.duration==='number'?v.duration:35,12,90)
  const raw=isRecord(v.character)?v.character:{}
- const start=position(raw.position,[-8.2,0,1.2])
+ const start=position(raw.position,[-9.3,0,-1.4])
  const list=Array.isArray(raw.actions)?raw.actions:[]
- const normalized:Action[]=list.filter(isRecord).filter(a=>typeof a.type==='string'&&(actions as readonly string[]).includes(a.type)).slice(0,24).map(a=>{
+ const normalized:Action[]=list.filter(isRecord).filter(a=>typeof a.type==='string'&&(actions as readonly string[]).includes(a.type)&&(a.type!=='walk'||Array.isArray(a.targetPosition))).slice(0,24).map(a=>{
   const s=clamp(typeof a.start==='number'?a.start:0,0,duration)
   const item:Action={type:a.type as Action['type'],start:s,duration:clamp(typeof a.duration==='number'?a.duration:3,.3,Math.min(25,duration-s||.3))}
   if(item.type==='walk')item.targetPosition=position(a.targetPosition,start)
