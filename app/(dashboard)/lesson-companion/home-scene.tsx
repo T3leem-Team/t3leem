@@ -52,7 +52,7 @@ function Boy({ plan, time }: { plan: HomeScenePlan | null; time: number }) {
   useFrame(({clock})=>{
     if(!root.current) return
     const actions=[...(plan?.character.actions??[])].sort((a,b)=>a.start-b.start)
-    let pos=new THREE.Vector3(...(plan?.character.position??[-8.2,0,1.2] as Vec3)), walk=0, sleeping=false, brushing=false, washing=false, eating=false, waking=0
+    let pos=new THREE.Vector3(...(plan?.character.position??[-9.3,0,-1.4] as Vec3)), walk=0, sleeping=false, brushing=false, washing=false, eating=false, waking=0
     for(const a of actions){
       const p=THREE.MathUtils.clamp((time-a.start)/Math.max(a.duration,.01),0,1)
       if(a.type==='walk' && a.targetPosition && time>=a.start){const from=new THREE.Vector3(...(plan?.character.position??[-8.2,0,1.2] as Vec3)); for(const prev of actions){if(prev===a||prev.start>=a.start)break;if(prev.type==='walk'&&prev.targetPosition&&time>=prev.start+prev.duration)from.set(...prev.targetPosition)}; const to=new THREE.Vector3(...a.targetPosition);pos.copy(from.lerp(to,p));walk=time<a.start+a.duration?Math.sin(p*Math.PI*8):0}
@@ -62,7 +62,7 @@ function Boy({ plan, time }: { plan: HomeScenePlan | null; time: number }) {
       if(a.type==='wash_face'&&time>=a.start&&time<a.start+a.duration)washing=true
       if(a.type==='eat'&&time>=a.start&&time<a.start+a.duration)eating=true
     }
-    root.current.position.set(pos.x,pos.y,pos.z); root.current.rotation.y=0
+    root.current.position.set(pos.x,sleeping?1.18:pos.y,pos.z); root.current.rotation.set(0,0,sleeping?Math.PI/2:0)
     const t=clock.elapsedTime
     if(head.current){head.current.rotation.x=sleeping?-.65:washing?-.38:waking*.15+Math.sin(t*1.5)*.018;head.current.rotation.z=sleeping?-.12:0}
     if(armL.current)armL.current.rotation.x=brushing?-1.5:washing?-1.1:eating?-1.0:walk?Math.sin(t*8)*.45:0.05
