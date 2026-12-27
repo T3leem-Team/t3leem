@@ -119,3 +119,5 @@ bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True,
 print('Exported',out)
 
 # Build revision: ensure generated binary is force-added by the workflow.
+
+# CI trigger: regenerate the checked-in GLB from the main branch workflow.
