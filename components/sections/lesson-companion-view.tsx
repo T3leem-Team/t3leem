@@ -349,8 +349,6 @@ export function LessonCompanionView() {
               className="w-full resize-y rounded-2xl border border-slate-300 bg-slate-50 p-4 text-sm leading-7 text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
             />
           </div>
-        </div>
-
         </div>}
 
         {error && (
