@@ -147,7 +147,7 @@ export default function HomeScene({playing,plan,currentTime,onTimeUpdate}:{playi
   useEffect(()=>()=>{if(recorderRef.current?.state==='recording')recorderRef.current.stop()},[])
   return <div className="relative h-full w-full overflow-hidden rounded-2xl">
     <Canvas shadows dpr={[1,1.5]} camera={{position:[0,12,19],fov:43}} onCreated={({gl})=>{canvasRef.current=gl.domElement}}>
-      <Suspense fallback={null}><color attach="background" args={['#dcecf4']}/><hemisphereLight args={['#fff8eb','#89989b',1.4}/><ambientLight intensity={.55}/><directionalLight position={[-7,12,8]} intensity={2.1} castShadow/><RoomShell/><Timeline plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate}/><OrbitControls makeDefault target={[0,1,0]} minDistance={9} maxDistance={29} maxPolarAngle={Math.PI/2.05}/></Suspense>
+      <Suspense fallback={null}><color attach="background" args={['#dcecf4']}/><hemisphereLight args={['#fff8eb','#89989b',1.4]}/><ambientLight intensity={.55}/><directionalLight position={[-7,12,8]} intensity={2.1} castShadow/><RoomShell/><Timeline plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate}/><OrbitControls makeDefault target={[0,1,0]} minDistance={9} maxDistance={29} maxPolarAngle={Math.PI/2.05}/></Suspense>
     </Canvas>
     <div className="absolute left-3 top-3 flex flex-col items-start gap-2">
       <button type="button" onClick={recording?stopRecording:startRecording} disabled={!plan} className={`rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-lg ${recording?'bg-red-600':'bg-slate-900/85'} disabled:opacity-40`}>{recording?'إيقاف وحفظ الفيديو':'● تسجيل الفيديو'}</button>
