@@ -18,8 +18,7 @@ function RoomShell() {
     <Furniture position={[0,2.5,-5]} size={[25,5,0.18]} color="#f7ead8" />
     <Furniture position={[-12.5,2.5,0]} size={[0.18,5,10]} color="#f1e3d1" />
     <Furniture position={[12.5,2.5,0]} size={[0.18,5,10]} color="#f1e3d1" />
-    <Furniture position={[-4.2,2.5,0]} size={[0.14,5,10]} color="#d6b995" />
-    <Furniture position={[4.2,2.5,0]} size={[0.14,5,10]} color="#d6b995" />
+    {[-4.2,4.2].map((x)=><group key={x}><Furniture position={[x,2.5,-2.9]} size={[0.14,5,4.2]} color="#d6b995" /><Furniture position={[x,2.5,3.2]} size={[0.14,5,3.6]} color="#d6b995" /><Furniture position={[x,4.75,0.4]} size={[0.14,0.5,1.8]} color="#d6b995" /></group>)}
     <Furniture position={[-8.3,0.025,0]} size={[8.2,0.06,9.8]} color="#d7b88e" />
     <Furniture position={[0,0.025,0]} size={[8.2,0.06,9.8]} color="#dce8e5" />
     <Furniture position={[8.3,0.025,0]} size={[8.2,0.06,9.8]} color="#c9a77e" />
@@ -74,10 +73,8 @@ function Boy({ plan, time }: { plan: HomeScenePlan | null; time: number }) {
   })
   return <group ref={root} position={[-8.2,0,1.2]}>
     {/* blue jeans */}
-    <mesh position={[-.17,.48,0]}><capsuleGeometry args={[.14,.55,5,10]}/><meshStandardMaterial color="#315b91"/></mesh>
-    <mesh position={[.17,.48,0]}><capsuleGeometry args={[.14,.55,5,10]}/><meshStandardMaterial color="#315b91"/></mesh>
-    <mesh position={[-.17,.13,.13]}><boxGeometry args={[.27,.14,.42]}/><meshStandardMaterial color="#f7f7f4"/></mesh>
-    <mesh position={[.17,.13,.13]}><boxGeometry args={[.27,.14,.42]}/><meshStandardMaterial color="#f7f7f4"/></mesh>
+    <group ref={legL} position={[-.17,.78,0]}><mesh position={[0,-.30,0]}><capsuleGeometry args={[.14,.55,5,10]}/><meshStandardMaterial color="#315b91"/></mesh><mesh position={[0,-.65,.13]}><boxGeometry args={[.27,.14,.42]}/><meshStandardMaterial color="#f7f7f4"/></mesh></group>
+    <group ref={legR} position={[.17,.78,0]}><mesh position={[0,-.30,0]}><capsuleGeometry args={[.14,.55,5,10]}/><meshStandardMaterial color="#315b91"/></mesh><mesh position={[0,-.65,.13]}><boxGeometry args={[.27,.14,.42]}/><meshStandardMaterial color="#f7f7f4"/></mesh></group>
     <mesh position={[0,1.12,0]}><capsuleGeometry args={[.36,.68,6,12]}/><meshStandardMaterial color="#f4f1e9"/></mesh>
     <mesh position={[0,1.12,.02]}><boxGeometry args={[.18,.48,.04]}/><meshStandardMaterial color="#3976a8"/></mesh>
     <group ref={head} position={[0,1.95,0]}>
@@ -94,7 +91,7 @@ function Boy({ plan, time }: { plan: HomeScenePlan | null; time: number }) {
     </group>
     <group ref={armL} position={[-.39,1.42,0]}><mesh position={[0,-.28,0]}><capsuleGeometry args={[.11,.48,5,10]}/><meshStandardMaterial color="#f4f1e9"/></mesh><mesh position={[0,-.56,.02]}><sphereGeometry args={[.11,12,10]}/><meshStandardMaterial color="#e9b58f"/></mesh></group>
     <group ref={armR} position={[.39,1.42,0]}><mesh position={[0,-.28,0]}><capsuleGeometry args={[.11,.48,5,10]}/><meshStandardMaterial color="#f4f1e9"/></mesh><mesh position={[0,-.56,.02]}><sphereGeometry args={[.11,12,10]}/><meshStandardMaterial color="#e9b58f"/></mesh></group>
-    <group ref={legL} position={[-.17,.78,0]}/><group ref={legR} position={[.17,.78,0]}/>
+
   </group>
 }
 function Timeline({ plan, playing, currentTime, onTimeUpdate }: {plan:HomeScenePlan|null;playing:boolean;currentTime:number;onTimeUpdate:(t:number)=>void}) {
