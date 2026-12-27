@@ -17,6 +17,12 @@ const actionTypes = [
   'reach',
   'lower_head',
   'idle',
+  'sit',
+  'stand',
+  'speak',
+  'write',
+  'point',
+  'raise_hand',
 ] as const
 
 const objectTypes = [
@@ -367,13 +373,13 @@ ${instructions || 'اجعل الطلاب يستمعون ويتفاعلون وي�
 البيئة:
 - classroom: الفصل classroom.glb
 
-ممنوع إنشاء شخصيات أو بيئات أخرى.
+ممنوع إنشاء شخصيات أو بيئات أخرى. الشخصيات في المشهد الجديد مرسومة داخل المحرك، ولا تعتمد على ملفات نماذج خارجية.
 
 الشخصيات المسموحة في JSON:
 teacher, student-1, student-2, student-3, student-4, student-5, student-6
 
-الحركات المسموحة فقط:
-walk, turn, jump, wave, reach, lower_head, idle
+الحركات المسموحة:
+walk, turn, jump, wave, reach, lower_head, idle, sit, stand, speak, write, point, raise_hand
 
 العناصر المسموحة فقط:
 book, ball, planet, star, microscope, rock, plant,
@@ -441,11 +447,11 @@ shape, board
       ]
     },
     {
-      "id": "student-1",
-      "position": [-2.1, 0, 1.5],
+      "id": "student-2",
+      "position": [-2.5, 0, 1.55],
       "actions": [
         {
-          "type": "wave",
+          "type": "raise_hand",
           "start": 5,
           "duration": 2
         }
