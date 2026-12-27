@@ -1,0 +1,40 @@
+name: Generate Blender classroom GLB assets
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/blender-classroom-assets
+    paths:
+      - tools/blender/generate_lesson_companion_assets.py
+      - .github/workflows/generate-blender-assets.yml
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/blender-classroom-assets
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate GLB assets
+        run: blender --background --factory-startup --python tools/blender/generate_lesson_companion_assets.py
+      - name: Verify exports
+        run: |
+          test -s public/models/lesson-companion/classroom.glb
+          test -s public/models/lesson-companion/teacher.glb
+          for n in 1 2 3 4 5 6; do test -s "public/models/lesson-companion/student-$n.glb"; done
+          ls -lh public/models/lesson-companion/*.glb
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models/lesson-companion/*.glb
+          git commit -m "Generate Blender classroom and rigged character GLB assets"
+          git push origin HEAD:feature/blender-classroom-assets
