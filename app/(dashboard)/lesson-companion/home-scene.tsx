@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, Text } from '@react-three/drei'
 import * as THREE from 'three'
@@ -110,5 +110,49 @@ function Timeline({ plan, playing, currentTime, onTimeUpdate }: {plan:HomeSceneP
   return <Boy plan={plan} time={renderTime}/>
 }
 export default function HomeScene({playing,plan,currentTime,onTimeUpdate}:{playing:boolean;plan:HomeScenePlan|null;currentTime:number;onTimeUpdate:(t:number)=>void}) {
-  return <div className="h-full w-full overflow-hidden rounded-2xl"><Canvas shadows dpr={[1,1.5]} camera={{position:[0,12,19],fov:43}}><Suspense fallback={null}><color attach="background" args={['#dcecf4']}/><hemisphereLight args={['#fff8eb','#89989b',1.4]}/><ambientLight intensity={.55}/><directionalLight position={[-7,12,8]} intensity={2.1} castShadow/><RoomShell/><Timeline plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate}/><OrbitControls makeDefault target={[0,1,0]} minDistance={9} maxDistance={29} maxPolarAngle={Math.PI/2.05}/></Suspense></Canvas></div>
+  const canvasRef=useRef<HTMLCanvasElement|null>(null)
+  const recorderRef=useRef<MediaRecorder|null>(null)
+  const chunksRef=useRef<Blob[]>([])
+  const [recording,setRecording]=useState(false)
+  const [recordError,setRecordError]=useState('')
+  const startRecording=()=>{
+    const canvas=canvasRef.current
+    if(!canvas||!plan||typeof MediaRecorder==='undefined'||!canvas.captureStream){setRecordError('تسجيل الفيديو غير مدعوم في هذا المتصفح.');return}
+    try{
+      const stream=canvas.captureStream(30)
+      const mimeType=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm'].find(type=>MediaRecorder.isTypeSupported(type))
+      const recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined)
+      chunksRef.current=[]
+      recorder.ondataavailable=(event)=>{if(event.data.size>0)chunksRef.current.push(event.data)}
+      recorder.onerror=()=>{setRecordError('تعذر تسجيل الفيديو. حاول استخدام متصفح آخر.');setRecording(false)}
+      recorder.onstop=()=>{
+        const type=recorder.mimeType||'video/webm'
+        const blob=new Blob(chunksRef.current,{type})
+        const url=URL.createObjectURL(blob)
+        const link=document.createElement('a')
+        link.href=url
+        link.download=`t3leem-home-video.${type.includes('mp4')?'mp4':'webm'}`
+        link.click()
+        window.setTimeout(()=>URL.revokeObjectURL(url),1500)
+        stream.getTracks().forEach(track=>track.stop())
+        setRecording(false)
+      }
+      recorderRef.current=recorder
+      recorder.start(250)
+      setRecordError('')
+      setRecording(true)
+    }catch{setRecordError('لم نتمكن من بدء التسجيل على هذا الجهاز.')}
+  }
+  const stopRecording=()=>{if(recorderRef.current?.state==='recording')recorderRef.current.stop()}
+  useEffect(()=>()=>{if(recorderRef.current?.state==='recording')recorderRef.current.stop()},[])
+  return <div className="relative h-full w-full overflow-hidden rounded-2xl">
+    <Canvas shadows dpr={[1,1.5]} camera={{position:[0,12,19],fov:43}} onCreated={({gl})=>{canvasRef.current=gl.domElement}}>
+      <Suspense fallback={null}><color attach="background" args={['#dcecf4']}/><hemisphereLight args={['#fff8eb','#89989b',1.4}/><ambientLight intensity={.55}/><directionalLight position={[-7,12,8]} intensity={2.1} castShadow/><RoomShell/><Timeline plan={plan} playing={playing} currentTime={currentTime} onTimeUpdate={onTimeUpdate}/><OrbitControls makeDefault target={[0,1,0]} minDistance={9} maxDistance={29} maxPolarAngle={Math.PI/2.05}/></Suspense>
+    </Canvas>
+    <div className="absolute left-3 top-3 flex flex-col items-start gap-2">
+      <button type="button" onClick={recording?stopRecording:startRecording} disabled={!plan} className={`rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-lg ${recording?'bg-red-600':'bg-slate-900/85'} disabled:opacity-40`}>{recording?'إيقاف وحفظ الفيديو':'● تسجيل الفيديو'}</button>
+      {recordError&&<span className="max-w-64 rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow">{recordError}</span>}
+    </div>
+    {recording&&<div className="absolute bottom-3 left-3 rounded-lg bg-red-600/90 px-3 py-1.5 text-xs font-bold text-white">جارٍ التسجيل · شغّل المشهد الآن</div>}
+  </div>
 }
