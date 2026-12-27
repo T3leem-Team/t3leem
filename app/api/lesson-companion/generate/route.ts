@@ -348,6 +348,16 @@ export async function POST(request: NextRequest) {
 ${prompt}
 </teacher_explanation>
 
+محتوى السبورة المطلوب:
+<board_content>
+${boardContent || 'اكتب نقاطاً مختصرة مناسبة للدرس'}
+</board_content>
+
+تعليمات المعلم والطلاب:
+<classroom_instructions>
+${instructions || 'اجعل الطلاب يستمعون ويتفاعلون ويرفع أحدهم يده للإجابة'}
+</classroom_instructions>
+
 الأصول المتاحة فقط:
 
 الشخصيات:
@@ -380,7 +390,7 @@ shape, board
 6. reach يمكن أن يحتوي targetPosition.
 7. turn يجب أن يحتوي direction بوحدة radians.
 8. لا تستخدم أي حركة غير موجودة في القائمة.
-9. لا تستخدم أي شخصية غير teacher وstudent.
+9. لا تستخدم أي شخصية غير teacher وstudent-1 إلى student-6.
 10. لا تستخدم أي بيئة غير classroom.
 11. مواقع الشخصيات والعناصر ضمن المجال من -8 إلى 8.
 12. مدة المشهد بين 10 و60 ثانية.
