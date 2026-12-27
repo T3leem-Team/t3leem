@@ -164,7 +164,8 @@ def create_rig(name, outfit, hair, skin, variant):
     # small outfit detail
     part("collar",(0,1.58,.22),(.22,.10,.04),WHITE,"spine")
     part("badge",(0.22,1.42,.24),(.07,.10,.025),WHITE,"spine")
-    # create reusable animation clips as independent actions
+    # Create each clip as its own NLA track so glTF exports every action.
+    clips = []
     def action(action_name, keys):
         act=bpy.data.actions.new(name=action_name)
         arm.animation_data_create(); arm.animation_data.action=act
@@ -174,6 +175,7 @@ def create_rig(name, outfit, hair, skin, variant):
             pb.keyframe_insert(data_path="rotation_euler",frame=frame,group=bone_name)
         for fcurve in act.fcurves:
             for kp in fcurve.keyframe_points: kp.interpolation="BEZIER"
+        clips.append(act)
         return act
     action("Idle",[(1,"head",(0,0,0)),(30,"head",(0,0.025,0)),(60,"head",(0,0,0))])
     action("Walk",[(1,"upper_arm.L",(0,0,-.35)),(1,"upper_arm.R",(0,0,.35)),(16,"upper_arm.L",(0,0,.35)),(16,"upper_arm.R",(0,0,-.35)),(31,"upper_arm.L",(0,0,-.35)),(31,"upper_arm.R",(0,0,.35))])
@@ -184,19 +186,27 @@ def create_rig(name, outfit, hair, skin, variant):
     action("Point",[(1,"upper_arm.R",(-1.1,0,-.8)),(1,"forearm.R",(-.1,0,0))])
     action("Raise_Hand",[(1,"upper_arm.R",(-2.5,0,-.15)),(1,"forearm.R",(-.2,0,0))])
     action("Wave",[(1,"upper_arm.R",(-2.3,0,-.1)),(1,"forearm.R",(-.5,0,0)),(10,"forearm.R",(-.1,0,0)),(20,"forearm.R",(-.5,0,0))])
+    # Put every action on a separate NLA track. The glTF exporter then
+    # writes each track as a separately selectable animation clip.
+    arm.animation_data.action = None
+    for clip in clips:
+        track = arm.animation_data.nla_tracks.new()
+        track.name = clip.name
+        track.strips.new(clip.name, 1, clip)
+
     # export selected character and its animation clips
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     for obj in bpy.context.scene.objects:
         if obj.type=="MESH" and obj.name.startswith(name+" "): obj.select_set(True)
     bpy.context.view_layer.objects.active=arm
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,name.lower().replace(" ","-")+".glb"), export_format="GLB", use_selection=True, export_animations=True, export_nla_strips=True, export_force_sampling=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,name.lower().replace(" ","-")+".glb"), export_format="GLB", use_selection=True, export_animations=True, export_nla_strips=True, export_force_sampling=True, export_yup=False)
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
 
 def export_room():
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active=bpy.context.selected_objects[0]
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"classroom.glb"),export_format="GLB",use_selection=True,export_materials="EXPORT",export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"classroom.glb"),export_format="GLB",use_selection=True,export_materials="EXPORT",export_apply=True,export_yup=False)
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
 
 def main():
