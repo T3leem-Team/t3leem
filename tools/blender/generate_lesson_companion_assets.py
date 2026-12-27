@@ -15,6 +15,7 @@ def clear_scene():
 def mat(name, color, metallic=0.0, roughness=0.55):
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*color, 1)
+    m.use_fake_user = True  # Preserve shared materials when room objects are cleared.
     m.use_nodes = True
     bs = m.node_tree.nodes.get("Principled BSDF")
     bs.inputs["Base Color"].default_value = (*color, 1)
