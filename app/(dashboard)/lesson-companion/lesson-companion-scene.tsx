@@ -6,6 +6,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import {
   Clone,
   ContactShadows,
+  Text,
   OrbitControls,
   useGLTF,
 } from '@react-three/drei'
@@ -23,7 +24,7 @@ type ActionType =
   | 'idle'
 
 type Character = {
-  id: 'teacher' | 'student'
+  id: 'teacher' | 'student' | `student-${number}`
   position: Position
   actions: {
     type: ActionType
@@ -47,6 +48,8 @@ export type ScenePlan = {
   environment: 'classroom'
   characters: Character[]
   objects: SceneObject[]
+  boardContent?: string
+  instructions?: string
 }
 
 const TEACHER_DEFAULT: Position = [0, 0, -1.5]
@@ -266,9 +269,13 @@ function TeacherCharacter({
 function StudentCharacter({
   plan,
   time,
+  characterId,
+  defaultPosition,
 }: {
   plan: ScenePlan | null
   time: number
+  characterId: string
+  defaultPosition: Position
 }) {
   const student = useGLTF(
     '/stylized_anime_japanese_high_school_boy_10.glb'
@@ -280,12 +287,12 @@ function StudentCharacter({
     if (!root.current) return
 
     const character = plan?.characters.find(
-      (item) => item.id === 'student'
+      (item) => item.id === characterId
     )
 
     const pose = getCharacterPose(
       character,
-      STUDENT_DEFAULT,
+      defaultPosition,
       time,
       0
     )
@@ -304,7 +311,7 @@ function StudentCharacter({
   })
 
   return (
-    <group ref={root} position={STUDENT_DEFAULT}>
+    <group ref={root} position={defaultPosition}>
       <Clone object={student.scene} />
     </group>
   )
@@ -741,8 +748,41 @@ function Scene({
       </Suspense>
 
       <Suspense fallback={null}>
-        <StudentCharacter plan={plan} time={time} />
+        {Array.from({ length: 6 }, (_, index) => {
+          const x = (index % 3 - 1) * 2.1
+          const z = 1.5 + Math.floor(index / 3) * 1.35
+          return (
+            <StudentCharacter
+              key={`student-${index + 1}`}
+              plan={plan}
+              time={time}
+              characterId={`student-${index + 1}`}
+              defaultPosition={[x, 0, z]}
+            />
+          )
+        })}
       </Suspense>
+
+      {plan?.boardContent ? (
+        <group position={[0, 2.25, -3.2]}>
+          <mesh>
+            <planeGeometry args={[3.6, 1.35]} />
+            <meshStandardMaterial color="#123d32" />
+          </mesh>
+          <Text
+            color="white"
+            fontSize={0.16}
+            maxWidth={3.2}
+            lineHeight={1.35}
+            textAlign="center"
+            anchorX="center"
+            anchorY="middle"
+            position={[0, 0, 0.025]}
+          >
+            {plan.boardContent.slice(0, 260)}
+          </Text>
+        </group>
+      ) : null}
 
       {plan?.objects.map((item, index) => (
         <EducationalObject
