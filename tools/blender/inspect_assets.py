@@ -20,3 +20,5 @@ for rel in files:
 out=os.path.join(ROOT,"asset-inspection.json")
 with open(out,"w") as f: json.dump(report,f,ensure_ascii=False,indent=2)
 print(json.dumps(report,ensure_ascii=False,indent=2))
+
+# Re-run inspection after workflow push-conflict fix.
