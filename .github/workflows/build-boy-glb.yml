@@ -21,13 +21,17 @@ jobs:
           ref: ${{ github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install Blender
+      - name: Install Blender and NumPy
         run: |
           sudo apt-get update
           sudo apt-get install -y blender python3-numpy
+          test -d /usr/lib/python3/dist-packages/numpy
 
       - name: Generate GLB
-        run: blender --background --python tools/blender/generate_taleem_boy.py
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          blender --background --python-expr "import numpy; print('NumPy available:', numpy.__version__)" --python tools/blender/generate_taleem_boy.py
 
       - name: Verify and commit generated model
         run: |
